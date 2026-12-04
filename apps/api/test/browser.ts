@@ -1,0 +1,483 @@
+import "reflect-metadata";
+import { MongoMemoryServer } from "mongodb-memory-server";
+import { randomBytes } from "node:crypto";
+import argon2 from "argon2";
+import { createApp } from "../src/app";
+import { Store } from "../src/store";
+import { seed } from "../src/seed";
+import { spawn } from "node:child_process";
+import path from "node:path";
+import fs from "node:fs/promises";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const root = path.resolve(__dirname, "../../.."),
+  requireRoot = createRequire(path.join(root, "package.json"));
+const { chromium } = requireRoot("@playwright/test");
+const AxeBuilder = requireRoot("@axe-core/playwright").default;
+async function run() {
+  const mongo = await MongoMemoryServer.create();
+  const password = randomBytes(18).toString("hex") + "Aa1!";
+  Object.assign(process.env, {
+    NODE_ENV: "test",
+      MEDIA_STORAGE_PROVIDER:'r2',
+    MONGODB_URI: mongo.getUri(),
+    SESSION_SECRET: randomBytes(40).toString("hex"),
+    ADMIN_ORIGIN: "http://localhost:5174",
+    WEB_ORIGIN: "http://localhost:5173",
+  });
+  const app = await createApp();
+  await seed(app.get(Store));
+  await app.get(Store).models.users.create({
+    email: "browser@example.test",
+    passwordHash: await argon2.hash(password),
+  });
+  await app.listen(3000, "127.0.0.1");
+  const processes = [
+    spawn(
+      process.execPath,
+      [
+        path.join(root, "node_modules/vite/bin/vite.js"),
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "5173",
+        "--strictPort",
+      ],
+      { cwd: root, stdio: "ignore", windowsHide: true },
+    ),
+    spawn(
+      process.execPath,
+      [
+        path.join(root, "apps/admin/node_modules/vite/bin/vite.js"),
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "5174",
+        "--strictPort",
+      ],
+      {
+        cwd: path.join(root, "apps/admin"),
+        stdio: "ignore",
+        windowsHide: true,
+      },
+    ),
+  ];
+  let browser: any;
+  const results: any[] = [];
+  async function check(name: string, fn: () => Promise<void>) {
+    try {
+      await fn();
+      results.push({ name, result: "PASS" });
+      console.log(`PASS ${name}`);
+    } catch (e) {
+      results.push({ name, result: "FAIL", reason: String(e) });
+      console.log(`FAIL ${name}: ${e}`);
+    }
+  }
+  try {
+    for (const port of [5173, 5174]) {
+      let ready = false;
+      for (let i = 0; i < 100; i++) {
+        try {
+          if ((await fetch(`http://localhost:${port}`)).ok) {
+            ready = true;
+            break;
+          }
+        } catch {}
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      assert.ok(ready, `Vite ${port} ready`);
+    }
+    browser = await chromium.launch({ channel: "chrome", headless: true });
+    const context = await browser.newContext({ reducedMotion: "reduce" }),
+      page = await context.newPage(),
+      errors: string[] = [];
+    page.on("pageerror", (e: any) => errors.push(e.message));
+    await fs.mkdir(path.join(root, "qa/phase2"), { recursive: true });
+    await check(
+      "Public loads real seeded Mongo content and optional assets",
+      async () => {
+        await page.goto("http://localhost:5173");
+        await page.locator(".project-card").first().waitFor();
+        assert.equal(await page.locator(".project-card").count(), 3);
+        assert.equal(await page.locator(".skill-pills span").count(), 9);
+        assert.equal(await page.locator(".service-card").count(), 6);
+        assert.equal(await page.locator("a[download]").count(), 0);
+        assert.equal(await page.locator(".project-cover-note").count(), 3);
+        await page.screenshot({
+          path: path.join(root, "qa/phase2/public-ar.png"),
+          fullPage: true,
+        });
+      },
+    );
+    for (const lang of ["ar", "en"])
+      for (const theme of ["dark", "light"])
+        for (const width of [320, 375, 768, 1024, 1440])
+          await check(
+            `Public responsive ${lang}/${theme}/${width}`,
+            async () => {
+              await page.evaluate(
+                ({ lang, theme }: any) => {
+                  localStorage.setItem("portfolio-locale", lang);
+                  localStorage.setItem("portfolio-theme", theme);
+                },
+                { lang, theme },
+              );
+              await page.setViewportSize({ width, height: 900 });
+              await page.reload();
+              await page.locator(".project-card").first().waitFor();
+              await page.evaluate(() => document.fonts.ready);
+              assert.equal(
+                await page.locator("html").getAttribute("dir"),
+                lang === "ar" ? "rtl" : "ltr",
+              );
+              assert.equal(
+                await page.locator("html").getAttribute("data-theme"),
+                theme,
+              );
+              assert.ok(
+                await page.evaluate(
+                  () => document.documentElement.scrollWidth <= innerWidth,
+                ),
+              );
+            },
+          );
+    await check(
+      "Project filtering, dialog focus, Escape and keyboard",
+      async () => {
+        await page
+          .getByRole("button", { name: "Training", exact: true })
+          .click();
+        assert.equal(await page.locator(".project-card").count(), 1);
+        await page.locator(".project-card .text-link").click();
+        await page.locator("dialog").waitFor();
+        assert.equal(
+          await page
+            .locator("dialog button")
+            .first()
+            .evaluate((el: any) => el === document.activeElement),
+          true,
+        );
+        await page.keyboard.press("Escape");
+        assert.equal(await page.locator("dialog").count(), 0);
+        await page.getByRole("button", { name: "All", exact: true }).click();
+      },
+    );
+    await check(
+      "Contact stores in Mongo then clears form; failure preserves input",
+      async () => {
+        await page
+          .getByLabel("Full name", { exact: true })
+          .fill("Browser visitor");
+        await page
+          .getByRole("textbox", { name: "Email", exact: true })
+          .fill("browser-visitor@example.test");
+        await page
+          .getByLabel("Your message", { exact: true })
+          .fill("A real browser integration message.");
+        await page
+          .getByRole("button", { name: "Send message", exact: true })
+          .click();
+        await page
+          .getByRole("status")
+          .filter({ hasText: "Your message was received" })
+          .waitFor();
+        assert.equal(await app.get(Store).models.messages.countDocuments(), 1);
+        assert.equal(
+          await page.getByLabel("Full name", { exact: true }).inputValue(),
+          "",
+        );
+        await page.route("**/public/contact", (route: any) =>
+          route.fulfill({ status: 503, body: "{}" }),
+        );
+        await page.getByLabel("Full name", { exact: true }).fill("Preserve me");
+        await page
+          .getByRole("textbox", { name: "Email", exact: true })
+          .fill("failure@example.test");
+        await page
+          .getByLabel("Your message", { exact: true })
+          .fill("A failed message must stay here.");
+        await page
+          .getByRole("button", { name: "Send message", exact: true })
+          .click();
+        await page
+          .getByRole("status")
+          .filter({ hasText: "server problem" })
+          .waitFor();
+        assert.equal(
+          await page.getByLabel("Full name", { exact: true }).inputValue(),
+          "Preserve me",
+        );
+        await page.unroute("**/public/contact");
+      },
+    );
+    for (const lang of ["ar", "en"])
+      for (const theme of ["dark", "light"])
+        await check(`Public axe AA ${lang}/${theme}`, async () => {
+          await page.evaluate(
+            ({ lang, theme }: any) => {
+              localStorage.setItem("portfolio-locale", lang);
+              localStorage.setItem("portfolio-theme", theme);
+            },
+            { lang, theme },
+          );
+          await page.reload();
+          await page.locator(".project-card").first().waitFor();
+          for (const el of await page.locator("[data-reveal]").all())
+            await el.scrollIntoViewIfNeeded();
+          const scan = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+            .analyze();
+          await fs.writeFile(
+            path.join(root, `qa/phase2/axe-public-${lang}-${theme}.json`),
+            JSON.stringify(scan.violations, null, 2),
+          );
+          assert.equal(
+            scan.violations.length,
+            0,
+            JSON.stringify(
+              scan.violations.map((v: any) => ({
+                id: v.id,
+                nodes: v.nodes.map((n: any) => n.target),
+              })),
+            ),
+          );
+        });
+    await check("API outage and retry screen", async () => {
+      await page.route("**/public/portfolio", (route: any) =>
+        route.fulfill({ status: 503, body: "{}" }),
+      );
+      await page.reload();
+      await page
+        .getByRole("button", { name: "إعادة المحاولة / Retry" })
+        .waitFor();
+      await page.unroute("**/public/portfolio");
+      await page
+        .getByRole("button", { name: "إعادة المحاولة / Retry" })
+        .click();
+      await page.locator(".project-card").first().waitFor();
+    });
+    if (process.env.LEGACY_QA === "1")
+      await check(
+        "Phase 1 regression suite updated for server contact",
+        async () => {
+          await new Promise<void>((resolve, reject) => {
+            const child = spawn(
+              process.execPath,
+              [path.join(root, "scripts/qa.mjs")],
+              {
+                cwd: root,
+                env: { ...process.env, QA_URL: "http://localhost:5173/" },
+                windowsHide: true,
+                stdio: "pipe",
+              },
+            );
+            let output = "";
+            child.stdout.on("data", (d) => (output += d));
+            child.stderr.on("data", (d) => (output += d));
+            child.on("error", reject);
+            child.on("exit", async (code) => {
+              await fs.writeFile(
+                path.join(root, "qa/phase2/legacy-output.txt"),
+                output,
+              );
+              code === 0
+                ? resolve()
+                : reject(
+                    Error(
+                      "Legacy regression failed; see qa/phase2/legacy-output.txt",
+                    ),
+                  );
+            });
+          });
+        },
+      );
+    await app.get(Store).models.settings.updateOne({key:'primary'},{$set:{'published.themePreset':'blue'}});
+    for(const lang of ['ar','en'])for(const theme of ['dark','light'])await check(`Proposed blue theme axe AA ${lang}/${theme}`,async()=>{
+      await page.evaluate(({lang,theme}:any)=>{localStorage.setItem('portfolio-locale',lang);localStorage.setItem('portfolio-theme',theme);},{lang,theme});
+      await page.reload();await page.locator('.project-card').first().waitFor();for(const el of await page.locator('[data-reveal]').all())await el.scrollIntoViewIfNeeded();
+      const scan=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+      await fs.writeFile(path.join(root,`qa/phase2/axe-blue-${lang}-${theme}.json`),JSON.stringify(scan.violations,null,2));
+      if(lang==='ar'&&theme==='dark')await page.screenshot({path:path.join(root,'qa/phase2/proposed-blue-ar.png'),fullPage:true});
+      assert.equal(scan.violations.length,0,JSON.stringify(scan.violations.map((v:any)=>({id:v.id,nodes:v.nodes.map((n:any)=>n.target)}))));
+    });
+    await app.get(Store).models.settings.updateOne({key:'primary'},{$set:{'published.themePreset':'original'}});
+    const admin = await context.newPage();
+    admin.on("pageerror", (e: any) => errors.push(e.message));
+    await check(
+      "Admin login, real dashboard and bilingual responsive layouts",
+      async () => {
+        await admin.goto("http://localhost:5174");
+        await admin
+          .getByLabel("البريد الإلكتروني")
+          .fill("browser@example.test");
+        await admin.getByLabel("كلمة المرور", { exact: true }).fill(password);
+        await admin
+          .getByRole("button", { name: "تسجيل الدخول", exact: true })
+          .click();
+        await admin.locator(".stats article").first().waitFor();
+        assert.match(await admin.locator(".stats").innerText(), /3/);
+        await admin.screenshot({
+          path: path.join(root, "qa/phase2/admin-ar.png"),
+          fullPage: true,
+        });
+        for (const width of [320, 375, 768, 1024, 1440]) {
+          await admin.setViewportSize({ width, height: 900 });
+          assert.ok(
+            await admin.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          );
+        }
+        await admin
+          .getByRole("button", { name: "English", exact: true })
+          .click();
+        assert.equal(await admin.locator("html").getAttribute("dir"), "ltr");
+        await admin.setViewportSize({ width: 1440, height: 900 });
+      },
+    );
+    await check(
+      "Admin edits and saves bilingual published content directly, then unpublishes",
+      async () => {
+        await admin
+          .getByRole("button", { name: "Projects", exact: true })
+          .first()
+          .click();
+        await admin
+          .locator(".list-row")
+          .first()
+          .getByRole("button", { name: "Edit", exact: true })
+          .click();
+        const en = admin
+          .locator(".editor fieldset.bilingual")
+          .first()
+          .getByLabel("English", { exact: true });
+        await en.fill("Browser published title");
+        await admin.getByLabel("Featured", {exact:true}).check();
+        assert.equal(await admin.getByRole('button',{name:'Preview content',exact:true}).count(),0);
+        await admin.getByRole('button',{name:'Save changes',exact:true}).click();
+        await admin.getByRole('status').filter({hasText:'Saved successfully'}).waitFor();
+        assert.ok(
+          JSON.stringify(
+            await (
+              await fetch("http://localhost:3000/api/v1/public/portfolio")
+            ).json(),
+          ).includes("Browser published title"),
+        );
+        await page.reload();
+        await page.locator('.featured-label').waitFor();
+        assert.equal(await page.locator('.featured-label').count(),1);
+        await admin
+          .getByRole("button", { name: "×", exact: true })
+          .first()
+          .click();
+        await admin
+          .locator(".list-row")
+          .first()
+          .getByRole("button", { name: "Unpublish", exact: true })
+          .click();
+        await admin
+          .getByRole("status")
+          .filter({ hasText: "Saved successfully" })
+          .waitFor();
+        assert.ok(
+          !JSON.stringify(
+            await (
+              await fetch("http://localhost:3000/api/v1/public/portfolio")
+            ).json(),
+          ).includes("Browser published title"),
+        );
+      },
+    );
+    await check('Admin publishes individual skill visibility and restores original skills',async()=>{
+      await admin.getByRole('button',{name:'Skills',exact:true}).first().click();
+      await admin.locator('.editor').waitFor();
+      assert.equal(await admin.getByRole('button',{name:'Edit content',exact:true}).count(),0);
+      assert.equal(await admin.getByLabel('Stable slug',{exact:true}).first().isEnabled(),true);
+      for(const visible of [false,true]){
+        await admin.locator('.editor input[type=checkbox]').first().setChecked(visible);
+        await admin.getByRole('button',{name:'Save changes',exact:true}).click();
+        await admin.getByRole('status').filter({hasText:'Saved successfully'}).waitFor();
+        await page.reload();await page.locator('.skill-pills').first().waitFor();
+        assert.equal(await page.locator('.skill-pills span').count(),visible?9:8);
+      }
+    });
+    await check(
+      "Admin reads stored visitor message and updates state",
+      async () => {
+        await admin
+          .getByRole("button", { name: "Inbox", exact: true })
+          .first()
+          .click();
+        await admin
+          .locator(".list-row")
+          .first()
+          .getByRole("button", { name: "Read", exact: true })
+          .click();
+        await admin
+          .locator("form.panel select[name=status]")
+          .selectOption("replied");
+        await admin.getByLabel("Private note").fill("Browser private note");
+        await admin.getByRole("button", { name: "Save", exact: true }).click();
+        await admin
+          .getByRole("status")
+          .filter({ hasText: "Saved successfully" })
+          .waitFor();
+        assert.equal(
+          (await app.get(Store).models.messages.findOne({adminNote:'Browser private note'}).lean()).status,
+          "replied",
+        );
+      },
+    );
+    await check("Admin axe AA dashboard", async () => {
+      await admin
+        .getByRole("button", { name: "Overview", exact: true })
+        .first()
+        .click();
+      await admin.locator(".stats").waitFor();
+      const scan = await new AxeBuilder({ page: admin })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+      await fs.writeFile(
+        path.join(root, "qa/phase2/axe-admin.json"),
+        JSON.stringify(scan.violations, null, 2),
+      );
+      assert.equal(
+        scan.violations.length,
+        0,
+        JSON.stringify(
+          scan.violations.map((v: any) => ({
+            id: v.id,
+            nodes: v.nodes.map((n: any) => n.target),
+          })),
+        ),
+      );
+    });
+    await check("Admin logout revokes session", async () => {
+      await admin
+        .getByRole("button", { name: "Sign out", exact: true })
+        .click();
+      await admin
+        .getByRole("button", { name: "Sign in", exact: true })
+        .waitFor();
+      assert.equal(await app.get(Store).models.sessions.countDocuments(), 0);
+    });
+    await check("No browser JavaScript errors", async () =>
+      assert.deepEqual(errors, []),
+    );
+    await fs.writeFile(
+      path.join(root, "qa/phase2/browser-results.json"),
+      JSON.stringify({ results, errors }, null, 2),
+    );
+    if (results.some((r) => r.result === "FAIL")) process.exitCode = 1;
+  } finally {
+    await browser?.close();
+    for (const p of processes) p.kill();
+    await app.close();
+    await mongo.stop();
+  }
+}
+void run().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

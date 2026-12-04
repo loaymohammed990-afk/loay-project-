@@ -40,6 +40,7 @@ export default function ProjectModal({ project, locale, t, onClose }: {
         <h2 id="project-modal-title">{project.name[locale]}</h2><p id="project-modal-description">{project.description[locale]}</p>
         {project.role && <><h3>{t.role}</h3><p>{project.role[locale]}</p></>}
         {project.technologies?.length ? <><h3>{t.technologies}</h3><div className="tags">{project.technologies.map(item => <span key={item} dir="ltr">{item}</span>)}</div></> : <p className="pending-note">{t.pending}</p>}
+        {project.details?.[locale] && <p>{project.details[locale]}</p>}{project.gallery?.map((image,index)=><img key={image} src={assetUrl(image)} alt={`${project.name[locale]} — ${index+1}`} loading="lazy"/>)}
         <div className="hero-actions">{safeExternal(project.demo) && <a className="btn btn-primary" href={safeExternal(project.demo)} target="_blank" rel="noopener noreferrer">{t.demo}</a>}{safeExternal(project.repository) && <a className="btn btn-outline" href={safeExternal(project.repository)} target="_blank" rel="noopener noreferrer">{t.repository}</a>}</div>
       </div>
     </div>

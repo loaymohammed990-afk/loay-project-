@@ -1,6 +1,7 @@
 # Dependencies and production output
 node_modules/
 dist/
+apps/api/uploads/
 
 # Generated QA artifacts and local delivery reports
 qa/

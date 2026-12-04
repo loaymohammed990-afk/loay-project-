@@ -1,0 +1,417 @@
+import "reflect-metadata";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { MongoMemoryServer } from "mongodb-memory-server";
+import request from "supertest";
+import argon2 from "argon2";
+import sharp from "sharp";
+import { PDFDocument } from "pdf-lib";
+import { randomBytes } from "node:crypto";
+import { createApp } from "../src/app";
+import { Store } from "../src/store";
+import { seed } from "../src/seed";
+import { validateFile } from "../src/media";
+import { Media } from "../src/media";
+
+test("real MongoDB API integration", async (t) => {
+  const mongo = await MongoMemoryServer.create();
+  Object.assign(process.env, {
+    NODE_ENV: "test",
+    MEDIA_STORAGE_PROVIDER:'r2',
+    MONGODB_URI: mongo.getUri(),
+    SESSION_SECRET: randomBytes(40).toString("hex"),
+    ADMIN_ORIGIN: "http://localhost:5174",
+    WEB_ORIGIN: "http://localhost:5173",
+  });
+  const app = await createApp(),
+    store = app.get(Store),
+    http = app.getHttpServer();
+  try {
+    await t.test(
+      "seed twice preserves exact original content and counts",
+      async () => {
+        await seed(store);
+        await seed(store);
+        assert.equal(await store.models.projects.countDocuments(), 3);
+        assert.equal(await store.models.services.countDocuments(), 6);
+        const p = (
+          await request(http).get("/api/v1/public/portfolio").expect(200)
+        ).body;
+        assert.equal(
+          p.skillGroups.reduce((n: number, g: any) => n + g.items.length, 0),
+          9,
+        );
+        assert.equal(p.projects.length, 3);
+        assert.equal(p.profile.cv, undefined);
+        assert.equal(p.profile.phone, "");
+        assert.ok(p.projects.every((p: any) => p.illustrative));
+      },
+    );
+    await t.test("anonymous administration and upload denied", async () => {
+      for (const path of [
+        "/admin/projects",
+        "/admin/messages",
+        "/admin/audit-logs",
+      ])
+        await request(http)
+          .get("/api/v1" + path)
+          .expect(401);
+      await request(http).post("/api/v1/admin/media").expect(401);
+      await request(http)
+        .post("/api/v1/admin/projects")
+        .send({ data: {} })
+        .expect(401);
+    });
+    const password = "Integration-Only-12345!";
+    await store.models.users.create({
+      email: "owner@example.test",
+      passwordHash: await argon2.hash(password),
+    });
+    const agent = request.agent(http);
+    let csrf = "";
+    await t.test("login origin, CSRF, opaque revocable session", async () => {
+      await agent
+        .post("/api/v1/admin/auth/login")
+        .send({ email: "owner@example.test", password })
+        .expect(403);
+      const login = await agent
+        .post("/api/v1/admin/auth/login")
+        .set("Origin", process.env.ADMIN_ORIGIN!)
+        .send({ email: "owner@example.test", password })
+        .expect(201);
+      csrf = login.body.csrf;
+      assert.ok(login.headers["set-cookie"][0].includes("HttpOnly"));
+      const me = await agent.get("/api/v1/admin/auth/me").expect(200);
+      assert.equal(me.body.csrf, csrf);
+      await agent.put("/api/v1/admin/profile").send({}).expect(403);
+    });
+    const auth = (r: any) =>
+      r.set("Origin", process.env.ADMIN_ORIGIN!).set("X-CSRF-Token", csrf);
+    let project: any;
+    await t.test(
+      "draft isolation, publish, revision conflict, duplicate slug, archive",
+      async () => {
+        const orig = await store.models.projects
+          .findOne({ key: "al-wassabi" })
+          .lean();
+        const data = {
+          ...orig.data,
+          id: "integration-draft",
+          name: { ar: "عنوان اختبار", en: "Test draft" },
+        };
+        project = (
+          await auth(agent.post("/api/v1/admin/projects"))
+            .send({ data })
+            .expect(201)
+        ).body;
+        await request(http)
+          .get("/api/v1/public/projects/integration-draft")
+          .expect(404);
+        let pub = (await request(http).get("/api/v1/public/portfolio")).body;
+        assert.equal(pub.projects.length, 3);
+        assert.ok(!JSON.stringify(pub).includes("Test draft"));
+        await auth(agent.post("/api/v1/admin/projects"))
+          .send({ data })
+          .expect(409);
+        await auth(agent.patch("/api/v1/admin/projects/integration-draft"))
+          .send({ revision: 9, data })
+          .expect(409);
+        project = (
+          await auth(
+            agent.post("/api/v1/admin/projects/integration-draft/publish"),
+          )
+            .send({ revision: 0 })
+            .expect(201)
+        ).body;
+        await request(http)
+          .get("/api/v1/public/projects/integration-draft")
+          .expect(200);
+        const changed = {
+          ...project.data,
+          name: { ar: "مسودة مخفية", en: "Secret unpublished edit" },
+        };
+        project = (
+          await auth(agent.patch("/api/v1/admin/projects/integration-draft"))
+            .send({ revision: project.revision, data: changed })
+            .expect(200)
+        ).body;
+        assert.equal(
+          (await request(http).get("/api/v1/public/projects/integration-draft"))
+            .body.name.en,
+          "Test draft",
+        );
+        await auth(agent.delete("/api/v1/admin/projects/integration-draft"))
+          .send({ revision: project.revision })
+          .expect(200);
+        await request(http)
+          .get("/api/v1/public/projects/integration-draft")
+          .expect(404);
+      },
+    );
+    await t.test(
+      "singleton bilingual draft isolation and publication",
+      async () => {
+        let p = (await agent.get("/api/v1/admin/profile")).body;
+        const d = { ...p.data, role: { ar: "مسمى اختبار", en: "Test role" } };
+        p = (
+          await auth(agent.put("/api/v1/admin/profile"))
+            .send({ revision: p.revision, data: d, publish: false })
+            .expect(200)
+        ).body;
+        assert.notEqual(
+          (await request(http).get("/api/v1/public/portfolio")).body.profile
+            .role.en,
+          "Test role",
+        );
+        await auth(agent.put("/api/v1/admin/profile"))
+          .send({ revision: p.revision, data: d, publish: true })
+          .expect(200);
+        assert.equal(
+          (await request(http).get("/api/v1/public/portfolio")).body.profile
+            .role.en,
+          "Test role",
+        );
+      },
+    );
+    await t.test('individual skill visibility affects published site and real overview counts',async()=>{
+      let doc=(await agent.get('/api/v1/admin/skill-groups')).body;
+      const original=structuredClone(doc.data),changed=structuredClone(original);changed.groups[0].items[0].isVisible=false;
+      doc=(await auth(agent.put('/api/v1/admin/skill-groups')).send({revision:doc.revision,data:changed,publish:true}).expect(200)).body;
+      const pub=(await request(http).get('/api/v1/public/portfolio')).body;assert.equal(pub.skillGroups.reduce((n:number,g:any)=>n+g.items.length,0),8);
+      assert.equal((await agent.get('/api/v1/admin/overview')).body.visibleSkills,8);
+      await auth(agent.put('/api/v1/admin/skill-groups')).send({revision:doc.revision,data:original,publish:true}).expect(200);
+    });
+    await t.test(
+      "contact validation, storage, inbox, private notes and counts",
+      async () => {
+        await request(http)
+          .post("/api/v1/public/contact")
+          .send({ name: "  ", email: "bad", message: "short" })
+          .expect(422);
+        await request(http)
+          .post("/api/v1/public/contact")
+          .send({
+            name: "Visitor",
+            email: "visitor@example.test",
+            message: "Integration message",
+            website: "bot",
+          })
+          .expect(403);
+        await request(http)
+          .post("/api/v1/public/contact")
+          .send({
+            name: "Visitor",
+            email: "visitor@example.test",
+            message: "Integration message",
+            locale: "ar",
+            website: "",
+          })
+          .expect(201);
+        const inbox = (await agent.get("/api/v1/admin/messages")).body;
+        assert.equal(inbox.total, 1);
+        const id = inbox.items[0]._id;
+        await auth(agent.patch(`/api/v1/admin/messages/${id}`))
+          .send({ status: "read", adminNote: "PRIVATE-INBOX-NOTE" })
+          .expect(200);
+        assert.equal(
+          (await agent.get("/api/v1/admin/overview")).body.newMessages,
+          0,
+        );
+        const pub = (await request(http).get("/api/v1/public/portfolio")).body;
+        for (const secret of [
+          "PRIVATE-INBOX-NOTE",
+          "visitor@example.test",
+          "passwordHash",
+          "csrf",
+          "tokenHash",
+        ])
+          assert.ok(!JSON.stringify(pub).includes(secret));
+        await auth(agent.delete(`/api/v1/admin/messages/${id}`)).expect(200);
+        assert.equal(await store.models.messages.countDocuments(), 0);
+        for (let i = 0; i < 3; i++)
+          await request(http)
+            .post("/api/v1/public/contact")
+            .send({})
+            .expect(i === 2 ? 429 : 422);
+      },
+    );
+    await t.test(
+      "media validation, references and missing R2 fail honestly",
+      async () => {
+        const png = await sharp({
+          create: { width: 10, height: 10, channels: 3, background: "#1268d0" },
+        })
+          .png()
+          .toBuffer();
+        const file = (buffer: Buffer, name: string, mime: string) =>
+          ({
+            buffer,
+            size: buffer.length,
+            originalname: name,
+            mimetype: mime,
+          }) as Express.Multer.File;
+        const image = await validateFile(
+          file(png, "real.png", "image/png"),
+          "portrait",
+        );
+        assert.equal(image.mimeType, "image/webp");
+        assert.equal(image.width, 10);
+        await assert.rejects(() =>
+          validateFile(
+            file(
+              Buffer.from('<svg onload="evil()"/>'),
+              "fake.png",
+              "image/png",
+            ),
+            "portrait",
+          ),
+        );
+        await assert.rejects(() =>
+          validateFile(
+            file(
+              Buffer.from("%PDF-not-a-document"),
+              "bad.pdf",
+              "application/pdf",
+            ),
+            "cv",
+          ),
+        );
+        await assert.rejects(() =>
+          validateFile(
+            { ...file(png, "big.png", "image/png"), size: 6000000 },
+            "portrait",
+          ),
+        );
+        const pdf = await PDFDocument.create();
+        pdf.addPage();
+        assert.equal(
+          (
+            await validateFile(
+              file(Buffer.from(await pdf.save()), "cv.pdf", "application/pdf"),
+              "cv",
+            )
+          ).mimeType,
+          "application/pdf",
+        );
+        await auth(agent.post("/api/v1/admin/media"))
+          .field("kind", "portrait")
+          .field("altAr", "صورة")
+          .field("altEn", "Portrait")
+          .attach("file", png, {
+            filename: "image.png",
+            contentType: "image/png",
+          })
+          .expect(503);
+        const m = await store.models.media.create({
+          key: "portrait/test.webp",
+          kind: "portrait",
+          mimeType: "image/webp",
+          status: "ready",
+        });
+        let profile = (await agent.get("/api/v1/admin/profile")).body;
+        await auth(agent.put("/api/v1/admin/profile"))
+          .send({
+            revision: profile.revision,
+            data: { ...profile.data, portraitMediaId: String(m._id) },
+          })
+          .expect(200);
+        await auth(agent.delete(`/api/v1/admin/media/${m._id}`)).expect(409);
+      },
+    );
+    await t.test(
+      "R2 command provider upload and deletion lifecycle (mock transport)",
+      async () => {
+        const media = app.get(Media),
+          original = media.client.bind(media),
+          commands: any[] = [];
+        media.client = (() => ({
+          send: async (command: any) => {
+            commands.push(command);
+            return {};
+          },
+        })) as any;
+        try {
+          const png = await sharp({
+            create: {
+              width: 16,
+              height: 16,
+              channels: 3,
+              background: "#2478c0",
+            },
+          })
+            .png()
+            .toBuffer();
+          const response = await auth(agent.post("/api/v1/admin/media"))
+            .field("kind", "project_cover")
+            .field("altAr", "غلاف")
+            .field("altEn", "Cover")
+            .attach("file", png, {
+              filename: "original.png",
+              contentType: "image/png",
+            })
+            .expect(201);
+          assert.equal(response.body.mimeType, "image/webp");
+          assert.match(response.body.key, /^project_cover\/[a-f0-9-]+\.webp$/);
+          assert.equal(commands[0].constructor.name, "PutObjectCommand");
+          assert.equal(commands[0].input.ContentType, "image/webp");
+          await auth(
+            agent.delete(`/api/v1/admin/media/${response.body._id}`),
+          ).expect(200);
+          assert.equal(commands[1].constructor.name, "DeleteObjectCommand");
+          assert.equal(
+            (await store.models.media.findById(response.body._id).lean())
+              .status,
+            "deleted",
+          );
+        } finally {
+          media.client = original;
+        }
+      },
+    );
+    await t.test(
+      "concurrent content saves allow exactly one revision",
+      async () => {
+        const p = (await agent.get("/api/v1/admin/profile")).body;
+        const body = { revision: p.revision, data: p.data };
+        const results = await Promise.all([
+          auth(agent.put("/api/v1/admin/profile")).send(body),
+          auth(agent.put("/api/v1/admin/profile")).send(body),
+        ]);
+        assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+        await seed(store);
+        assert.equal(
+          (await store.models.profile.findOne({ key: "primary" }).lean()).data
+            .role.en,
+          "Test role",
+        );
+      },
+    );
+    await t.test(
+      "password change revokes every session; new login/logout works",
+      async () => {
+        await auth(agent.post("/api/v1/admin/auth/change-password"))
+          .send({
+            currentPassword: password,
+            newPassword: "Changed-Password-123!",
+          })
+          .expect(201);
+        await agent.get("/api/v1/admin/auth/me").expect(401);
+        assert.equal(await store.models.sessions.countDocuments(), 0);
+        const logged = await agent
+          .post("/api/v1/admin/auth/login")
+          .set("Origin", process.env.ADMIN_ORIGIN!)
+          .send({
+            email: "owner@example.test",
+            password: "Changed-Password-123!",
+          })
+          .expect(201);
+        csrf = logged.body.csrf;
+        await auth(agent.post("/api/v1/admin/auth/logout")).expect(201);
+        await agent.get("/api/v1/admin/auth/me").expect(401);
+      },
+    );
+  } finally {
+    await app.close();
+    await mongo.stop();
+  }
+});

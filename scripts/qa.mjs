@@ -15,7 +15,7 @@ async function test(name, run) {
   try { await run(); results.push({ name, result: 'PASS' }); }
   catch (error) { results.push({ name, result: 'FAIL', reason: error.message }); }
 }
-const loaded = () => page.locator('h1').waitFor();
+const loaded = () => page.locator('.hero-section h1').waitFor();
 await page.goto(url); await loaded();
 await test('Arabic default, honest content and optional assets', async () => {
   assert.equal(await page.locator('html').getAttribute('lang'), 'ar');
@@ -103,7 +103,7 @@ await test('Contact links, safe targets, navigation anchors', async () => {
     assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
     assert.match(await link.getAttribute('href'), /^https:\/\//);
   }
-  assert.equal(await page.locator('a[href="https://wa.me/97471438712"]').count(), 2);
+  assert.equal(await page.locator('a[href="https://wa.me/97471438712"]').count(), 0); // Awaiting phone approval.
   assert.equal(await page.locator('a[href="https://github.com/loaymohammed990-afk"]').count(), 2);
   assert.ok(await page.locator('a[href="mailto:info@loay-mohd.pro"]').count() >= 2);
   assert.equal(await page.locator('a[href="#"]').count(), 0);
@@ -113,7 +113,7 @@ await test('Contact links, safe targets, navigation anchors', async () => {
     await page.locator(target).waitFor();
   }
 });
-await test('Form validation, clipboard and encoded mailto (no email sent)', async () => {
+await test('Form validation, clipboard and real contact receipt', async () => {
   await page.getByRole('button', { name: 'Copy message', exact: true }).click();
   assert.equal(await page.locator('form').evaluate(form => form.checkValidity()), false);
   await page.getByLabel('Full name', { exact: true }).fill('QA & تجربة');
@@ -121,18 +121,13 @@ await test('Form validation, clipboard and encoded mailto (no email sent)', asyn
   await page.getByLabel('Your message', { exact: true }).fill('A message with & + ? and العربية.');
   await page.getByRole('button', { name: 'Copy message', exact: true }).click();
   await page.getByRole('status').filter({ hasText: 'Message copied' }).waitFor();
-  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /A message with & \+ \? and العربية\./);
-  // Observe the browser's mailto intent in headless Chrome; this does not send mail.
-  const navigations = [];
-  const record = request => { if (request.url().startsWith('mailto:')) navigations.push(request.url()); };
-  page.on('request', record);
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('Page.enable');
-  cdp.on('Page.frameRequestedNavigation', data => { if (data.url.startsWith('mailto:')) navigations.push(data.url); });
-  await page.getByRole('button', { name: 'Open email app', exact: true }).click();
-  await page.getByRole('status').filter({ hasText: 'Your message is prepared' }).waitFor();
-  assert.ok(navigations.some(value => value.includes('mailto:info@loay-mohd.pro?subject=') && decodeURIComponent(value).includes('QA & تجربة')), 'mailto navigation must be observed');
-  page.off('request', record); await cdp.detach();
+  assert.ok((await page.evaluate(() => navigator.clipboard.readText())).includes('A message with & + ? and العربية.'));
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await page.getByRole('status').filter({ hasText: 'Your message was received' }).waitFor();
+  assert.equal(await page.getByLabel('Full name', { exact: true }).inputValue(), '');
+  await page.getByLabel('Full name', { exact: true }).fill('Clipboard fallback');
+  await page.getByRole('textbox', { name: 'Email', exact: true }).fill('qa@example.com');
+  await page.getByLabel('Your message', { exact: true }).fill('Manual copy fallback message.');
   await context.clearPermissions();
   await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('Denied')) } }); });
   await page.getByRole('button', { name: 'Copy message', exact: true }).click();

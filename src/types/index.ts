@@ -11,6 +11,9 @@ export interface Project {
   role?: Localized;
   demo?: string;
   repository?: string;
+  gallery?: string[];
+  details?: Localized;
+  isFeatured?: boolean;
 }
 export interface Portfolio {
   profile: {

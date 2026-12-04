@@ -22,6 +22,11 @@
   color-scheme: dark;
   font-family: var(--font-ui);
 }
+[hidden] { display: none !important; }
+.contact-trap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root[data-palette='blue'] { --bg: #080f1d; --bg-2: #101b2d; --surface: #152237; --surface-2: #21324d; --text: #f8fafc; --muted: #b1bfd2; --accent: #80beff; --accent-fill: #80beff; --accent-ink: #071a35; --line: #2a3b54; --line-strong: #667f9f; --nav: #080f1df5; --input: #0c1728; }
+:root[data-palette='blue'][data-theme='light'] { --bg: #f5f8ff; --bg-2: #e9f0fc; --surface: #fff; --surface-2: #dce8fb; --text: #10213a; --muted: #425b7c; --accent: #174f99; --accent-fill: #a8cfff; --accent-ink: #071a35; --line: #c8d7ed; --line-strong: #748cad; --nav: #f5f8fff5; --input: #eff5ff; }
+:root[data-palette='blue'] .btn-primary:hover { background: #add4ff; }
 :root[data-theme='light'] {
   --bg: #f7f9f2;
   --bg-2: #edf1e5;
