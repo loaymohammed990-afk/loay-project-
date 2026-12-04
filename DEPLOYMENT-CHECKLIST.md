@@ -1,3 +1,5 @@
+> Active three-container Coolify instructions: [COOLIFY-DEPLOYMENT.md](COOLIFY-DEPLOYMENT.md).
+
 # Phase 2 deployment checklist
 
 No production deployment, account changes or DNS changes were performed.
@@ -5,7 +7,7 @@ No production deployment, account changes or DNS changes were performed.
 - Install from committed lockfiles; run public/admin/API builds and API/browser suites.
 - Approve actual web/admin/API domains and blue theme separately. Keep the public theme original until approved.
 - Use one API process initially. CORS is the exact web/admin origins. Cookies are HttpOnly, Secure in production, SameSite=Lax. Serve the apps on same-site HTTPS subdomains or a shared origin; unrelated cross-site domains will not work with this cookie policy. Configure TLS at a trusted reverse proxy, strict request limits and frontend CSP/connect/img origins.
-- MongoDB must use credentials, TLS where remote, restricted networking and a persistent backup policy. Compose's unauthenticated loopback Mongo is development-only. Set container `MONGODB_URI` to the mongo service hostname, not localhost. No database port should be public.
+- MongoDB must use credentials, TLS where remote, restricted networking and a persistent backup policy. Use a secured externally managed MongoDB: set container `MONGODB_URI` to the external hostname, not localhost. Do not expose the database publicly. This deployment does not use Docker Compose.
 - Fill server environment only; rotate a generated SESSION_SECRET and never put it in frontend values. Cookie path follows API_BASE_PATH. Set NODE_ENV=production only behind HTTPS.
 - Seed once with the full tooling installation, create owner via CLI, clear temporary owner credentials, then start production image. Seed is safe to repeat but not a restore mechanism.
 - Configure R2 bucket/CDN/token through the owner's account; test real image/PDF upload, reference selection, CDN retrieval, removal protection and deletion. These cloud acceptance checks remain pending.

@@ -1,8 +1,20 @@
+# Never send local credentials, caches or generated outputs as Docker build context.
 **/node_modules
 **/dist
 **/.env
 **/.env.*
+**/*.local
+**/*.pem
+**/*.key
 .git
+.gitignore
+**/.DS_Store
 qa
-apps/api/uploads
+test-results
+playwright-report
+**/uploads
+*.zip
+*.tar
+*.tar.gz
 *.log
+compose.yaml

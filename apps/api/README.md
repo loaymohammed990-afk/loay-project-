@@ -8,7 +8,7 @@ npm ci --prefix apps/api
 Copy-Item apps/api/.env.example apps/api/.env
 ```
 
-Fill `MONGODB_URI`, `SESSION_SECRET` (cryptographically random, >=32 characters), `ADMIN_ORIGIN`, `WEB_ORIGIN`. The API reads `.env` from its working directory. Start local Mongo with `docker compose up -d mongo` if Docker is installed, or use an existing MongoDB deployment. Docker is not installed on the delivery machine.
+Fill `MONGODB_URI`, `SESSION_SECRET` (cryptographically random, >=32 characters), `ADMIN_ORIGIN`, `WEB_ORIGIN`. The API reads `.env` from its working directory. Use an external MongoDB connection (or an existing local MongoDB process for development). Production deployment uses the standalone `apps/api/Dockerfile`, without Compose or a bundled database. See root `COOLIFY-DEPLOYMENT.md`.
 
 ```powershell
 Set-Location apps/api

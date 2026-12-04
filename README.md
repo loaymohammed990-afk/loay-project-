@@ -2,6 +2,8 @@
 
 موقع لؤي محمد الظاهري باللغتين العربية والإنجليزية، مع CMS مخصص، لوحة إدارة مستقلة، API حقيقية وقاعدة MongoDB. بقي تصميم المرحلة الأولى وتفاعلاته؛ الثيم العام فحمي وليموني حتى اعتماد الأزرق. لم يحدث نشر إنتاجي أو تغيير DNS.
 
+**النشر باستخدام Coolify/Docker:** اقرأ [دليل نشر الخدمات الثلاث المستقلة](COOLIFY-DEPLOYMENT.md). يحتوي المشروع على 3 Dockerfiles مع `curl` و`HEALTHCHECK` ويستخدم MongoDB وR2 الخارجيين فقط، دون Docker Compose.
+
 | التطبيق | المصدر | التشغيل من جذر المشروع |
 | --- | --- | --- |
 | الموقع العام React 19 / TypeScript / Vite | `src/` | `npm run dev` — localhost:5173 |
@@ -12,7 +14,7 @@
 
 Node 22.12+ أو 24، npm، وخادم MongoDB حقيقي. ثبّت الاعتماديات بـ `npm ci` في الجذر، و`npm ci --prefix apps/admin`، و`npm ci --prefix apps/api`. يمكن تعطيل تنزيل Mongo الخاص بالاختبار أثناء التثبيت بوضع `MONGOMS_DISABLE_POSTINSTALL=1`.
 
-انسخ `.env.example` لكل تطبيق إلى `.env` في مجلده. متغيرات VITE عامة؛ الأسرار للخادم فقط. أدخل MONGODB_URI وSESSION_SECRET عشوائيًا آمنًا (32 حرفًا على الأقل) ومصادر localhost المطابقة. شغّل Mongo المحلي أو `docker compose up -d mongo` إن توفر Docker، ثم من داخل apps/api نفّذ `npm run seed` وأنشئ حساب المالك عبر `npm run owner` بعد إعداد OWNER_EMAIL وOWNER_PASSWORD بأمان في البيئة. لا توجد كلمة مرور افتراضية أو تسجيل عام. راجع [دليل الخادم](apps/api/README.md) للتفاصيل.
+انسخ `.env.example` لكل تطبيق إلى `.env` في مجلده. متغيرات VITE عامة؛ الأسرار للخادم فقط. أدخل MONGODB_URI وSESSION_SECRET عشوائيًا آمنًا (32 حرفًا على الأقل) ومصادر localhost المطابقة. شغّل MongoDB محليًا لأغراض التطوير أو اتصل بقاعدة MongoDB خارجية، ثم من داخل apps/api نفّذ `npm run seed` وأنشئ حساب المالك عبر `npm run owner` بعد إعداد OWNER_EMAIL وOWNER_PASSWORD بأمان في البيئة. لا توجد كلمة مرور افتراضية أو تسجيل عام. راجع [دليل الخادم](apps/api/README.md) للتفاصيل.
 
 شغّل التطبيقات الثلاثة وافتح الموقع والإدارة باستخدام localhost باستمرار. تغيير ملفات JSON القديمة لا يغيّر المحتوى الحي بعد seed؛ الإدارة وقاعدة Mongo هما المصدر. التهيئة قابلة للتكرار ولا تستبدل تعديلاتك. اقرأ [دليل الإدارة](ADMIN-USER-GUIDE.md).
 
