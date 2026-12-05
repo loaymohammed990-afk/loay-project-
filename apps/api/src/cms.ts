@@ -10,9 +10,18 @@ import { schemas, saveSchema, revisionSchema } from "./validation";
 import { z } from "zod";
 import { mediaPublicUrl } from "./storage";
 export const singleton = ["profile", "content", "skill-groups", "settings"];
-export const resources = [...singleton, "projects", "services"];
+export const resources = [...singleton, "projects", "services", "certificates"];
 export function publicFields(kind: string, d: any): any {
   if (!d) return undefined;
+  if (kind === "certificates")
+    return {
+      id: d.id,
+      title: d.title,
+      issuer: d.issuer,
+      issuedAt: d.issuedAt,
+      credentialId: d.credentialId,
+      credentialUrl: d.credentialUrl,
+    };
   if (kind === "projects")
     return {
       id: d.id,
@@ -60,6 +69,7 @@ export class Cms {
     for (const field of [
       "portraitMediaId",
       "cvMediaId",
+      "certificateMediaId",
       "coverMediaId",
       "ogImageMediaId",
       "galleryMediaIds",
@@ -75,7 +85,7 @@ export class Cms {
           .lean();
         if (!m) throw new UnprocessableEntityException("Media is not ready");
         if (
-          field === "cvMediaId"
+          ["cvMediaId", "certificateMediaId"].includes(field)
             ? m.mimeType !== "application/pdf"
             : m.mimeType === "application/pdf"
         )
@@ -87,11 +97,13 @@ export class Cms {
     const pairs =
       kind === "projects"
         ? [d.name, d.description]
-        : kind === "services"
-          ? [d.title, d.description]
-          : kind === "profile"
-            ? [d.name, d.role, d.education]
-            : [];
+        : kind === "certificates"
+          ? [d.title, d.issuer]
+          : kind === "services"
+            ? [d.title, d.description]
+            : kind === "profile"
+              ? [d.name, d.role, d.education]
+              : [];
     if (pairs.some((p) => !p.ar.trim() || !p.en.trim()))
       throw new UnprocessableEntityException(
         "Both languages are required to publish",
@@ -149,7 +161,7 @@ export class Cms {
     return this.store.exclusive(() => this.createLocked(kind, body, actor));
   }
   private async createLocked(kind: string, body: any, actor: string) {
-    if (!["projects", "services"].includes(kind)) throw new NotFoundException();
+    if (!["projects", "services", "certificates"].includes(kind)) throw new NotFoundException();
     const envelope = z.object({ data: z.unknown() }).strict().parse(body);
     const data = schemas[kind].parse(envelope.data);
     await this.references(data);
@@ -175,7 +187,7 @@ export class Cms {
     body: any,
     actor: string,
   ) {
-    if (!["projects", "services"].includes(kind)) throw new NotFoundException();
+    if (!["projects", "services", "certificates"].includes(kind)) throw new NotFoundException();
     const { revision } = revisionSchema.parse(body),
       model = this.model(kind),
       doc = await model.findOne({ key: id, revision }).lean();
@@ -229,7 +241,7 @@ export class Cms {
           .findOne({ key: "primary", status: "published" })
           .lean()
       )?.published;
-    const [p, c, s, skills, projects, services] = await Promise.all([
+    const [p, c, s, skills, projects, services, certificates] = await Promise.all([
       published("profile"),
       published("content"),
       published("settings"),
@@ -238,6 +250,9 @@ export class Cms {
         .find({ status: "published", published: { $exists: true } })
         .lean(),
       this.model("services")
+        .find({ status: "published", published: { $exists: true } })
+        .lean(),
+      this.model("certificates")
         .find({ status: "published", published: { $exists: true } })
         .lean(),
     ]);
@@ -250,7 +265,7 @@ export class Cms {
       (a.published.sortOrder || 0) - (b.published.sortOrder || 0);
     return {
       profile,
-      content: c,
+      content: { ...c, enabled: { certificates: true, ...c.enabled } },
       settings: {
         ...s,
         ogImage: await this.mediaUrl(s.ogImageMediaId),
@@ -274,6 +289,14 @@ export class Cms {
         .filter((d: any) => d.published.isVisible)
         .sort(sort)
         .map((d: any) => publicFields("services", d.published)),
+      certificates: await Promise.all(certificates
+        .filter((d: any) => d.published.isVisible)
+        .sort(sort)
+        .map(async (d: any) => ({
+          ...publicFields("certificates", d.published),
+          image: await this.mediaUrl(d.published.coverMediaId),
+          document: await this.mediaUrl(d.published.certificateMediaId),
+        }))),
     };
   }
 }

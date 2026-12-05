@@ -14,6 +14,11 @@ const labels: Record<string, [string, string]> = {
   linkedin: ["LinkedIn", "LinkedIn"],
   portraitMediaId: ["الصورة الشخصية", "Portrait"],
   cvMediaId: ["السيرة PDF", "CV PDF"],
+  certificateMediaId: ["ملف الشهادة PDF", "Certificate PDF"],
+  issuer: ["الجهة المانحة", "Issuing organization"],
+  issuedAt: ["تاريخ الإصدار", "Issue date"],
+  credentialId: ["رقم الشهادة (اختياري)", "Credential ID (optional)"],
+  credentialUrl: ["رابط التحقق (اختياري)", "Verification URL (optional)"],
   coverMediaId: ["صورة الغلاف", "Cover"],
   galleryMediaIds: ["معرض الصور", "Gallery"],
   ogImageMediaId: ["صورة المشاركة", "Social image"],
@@ -50,6 +55,7 @@ const labels: Record<string, [string, string]> = {
   about: ["عني", "About"],
   projects: ["المشاريع", "Projects"],
   skills: ["المهارات", "Skills"],
+  certificates: ["الشهادات", "Certificates"],
   services: ["الخدمات", "Services"],
   contact: ["التواصل", "Contact"],
   siteTitle: ["عنوان الموقع", "Site title"],
@@ -150,7 +156,7 @@ export function Editor({
     const options = media.filter(
       (m) =>
         m.status === "ready" &&
-        (field === "cvMediaId"
+        (["cvMediaId", "certificateMediaId"].includes(field)
           ? m.mimeType === "application/pdf"
           : m.mimeType !== "application/pdf"),
     );
@@ -346,6 +352,7 @@ export function Editor({
           dir={field === "en" ? "ltr" : field === "ar" ? "rtl" : undefined}
           value={text}
           disabled={locked && path === "id"}
+          type={field === "issuedAt" ? "date" : field === "credentialUrl" ? "url" : "text"}
           placeholder={field === "id" ? "my-project" : undefined}
           maxLength={field === "id" ? 100 : undefined}
           onChange={(e) => onChange(e.target.value)}

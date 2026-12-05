@@ -18,6 +18,11 @@ test("real MongoDB API integration", async (t) => {
   Object.assign(process.env, {
     NODE_ENV: "test",
     MEDIA_STORAGE_PROVIDER:'r2',
+    R2_ACCOUNT_ID: "",
+    R2_ACCESS_KEY_ID: "",
+    R2_SECRET_ACCESS_KEY: "",
+    R2_BUCKET_NAME: "",
+    R2_PUBLIC_BASE_URL: "",
     MONGODB_URI: mongo.getUri(),
     SESSION_SECRET: randomBytes(40).toString("hex"),
     ADMIN_ORIGIN: "http://localhost:5174",
@@ -368,6 +373,66 @@ test("real MongoDB API integration", async (t) => {
         }
       },
     );
+    await t.test("certificates support validated media, publishing, ordering, visibility and archive", async () => {
+      const media = app.get(Media), original = media.client.bind(media);
+      const cdn = process.env.R2_PUBLIC_BASE_URL;
+      process.env.R2_PUBLIC_BASE_URL = "https://certificates.example.test";
+      media.client = (() => ({ send: async () => ({}) })) as any;
+      try {
+        const pdf = await PDFDocument.create(); pdf.addPage();
+        const upload = await auth(agent.post("/api/v1/admin/media"))
+          .field("kind", "certificate").field("altAr", "").field("altEn", "")
+          .attach("file", Buffer.from(await pdf.save()), { filename: "certificate.pdf", contentType: "application/pdf" }).expect(201);
+        const png = await sharp({ create: { width: 20, height: 15, channels: 3, background: "#d3f579" } }).png().toBuffer();
+        const image = await auth(agent.post("/api/v1/admin/media"))
+          .field("kind", "certificate").field("altAr", "شهادة").field("altEn", "Certificate")
+          .attach("file", png, { filename: "certificate.png", contentType: "image/png" }).expect(201);
+        const data = {
+          id: "web-certificate", title: { ar: "تطوير الويب", en: "Web Development" },
+          issuer: { ar: "جهة اختبار", en: "Test issuer" }, issuedAt: "2026-12-06",
+          credentialId: "WEB-001", credentialUrl: "https://issuer.example.test/verify/WEB-001",
+          coverMediaId: image.body._id, certificateMediaId: upload.body._id,
+        };
+        for (const invalid of [
+          { ...data, issuedAt: "2026-02-30" },
+          { ...data, credentialUrl: "javascript:alert(1)" },
+          { ...data, certificateMediaId: image.body._id },
+          { ...data, coverMediaId: upload.body._id },
+          { ...data, certificateMediaId: "000000000000000000000000" },
+        ]) await auth(agent.post("/api/v1/admin/certificates")).send({ data: invalid }).expect(422);
+        const created = (await auth(agent.post("/api/v1/admin/certificates")).send({ data }).expect(201)).body;
+        const publicPortfolio = async () => (await request(http).get("/api/v1/public/portfolio").expect(200)).body;
+        assert.deepEqual((await publicPortfolio()).certificates, []);
+        await agent.get("/api/v1/admin/certificates?search=Web").expect(200).then(r => assert.equal(r.body.total, 1));
+        await agent.get("/api/v1/admin/certificates/web-certificate").expect(200);
+        let doc = (await auth(agent.post("/api/v1/admin/certificates/web-certificate/publish")).send({ revision: created.revision }).expect(201)).body;
+        let published = (await publicPortfolio()).certificates;
+        assert.equal(published[0].title.en, "Web Development");
+        assert.equal(published[0].document, upload.body.publicUrl);
+        assert.equal(published[0].image, image.body.publicUrl);
+        assert.equal(published[0].certificateMediaId, undefined);
+        assert.equal(published[0].revision, undefined);
+        await auth(agent.delete(`/api/v1/admin/media/${upload.body._id}`)).expect(409);
+        await auth(agent.delete(`/api/v1/admin/media/${image.body._id}`)).expect(409);
+        await auth(agent.patch("/api/v1/admin/certificates/web-certificate")).send({ revision: 0, data }).expect(409);
+        const second = (await auth(agent.post("/api/v1/admin/certificates"))
+          .send({ data: { ...data, id: "second-certificate", sortOrder: 2 } }).expect(201)).body;
+        await auth(agent.post("/api/v1/admin/certificates/second-certificate/publish")).send({ revision: second.revision }).expect(201);
+        assert.deepEqual((await publicPortfolio()).certificates.map((c: any) => c.id), [data.id, "second-certificate"]);
+        doc = (await auth(agent.patch("/api/v1/admin/certificates/web-certificate"))
+          .send({ revision: doc.revision, data: { ...doc.data, isVisible: false }, publish: true }).expect(200)).body;
+        assert.equal((await publicPortfolio()).certificates.length, 1);
+        await auth(agent.delete("/api/v1/admin/certificates/web-certificate")).send({ revision: doc.revision }).expect(200);
+        await auth(agent.post("/api/v1/admin/certificates/second-certificate/unpublish")).send({ revision: 1 }).expect(201);
+        assert.deepEqual((await publicPortfolio()).certificates, []);
+        // Existing content records gain the section without a database migration.
+        await store.models.content.updateOne({ key: "primary" }, { $unset: { "published.enabled.certificates": 1 } });
+        assert.equal((await publicPortfolio()).content.enabled.certificates, true);
+      } finally {
+        media.client = original;
+        if (cdn === undefined) delete process.env.R2_PUBLIC_BASE_URL; else process.env.R2_PUBLIC_BASE_URL = cdn;
+      }
+    });
     await t.test(
       "concurrent content saves allow exactly one revision",
       async () => {

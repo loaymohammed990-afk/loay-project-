@@ -88,6 +88,20 @@ export const projectSchema = z
     sortOrder: z.number().int().min(0).default(0),
   })
   .strict();
+export const certificateSchema = z
+  .object({
+    id: key,
+    title: localized,
+    issuer: localized,
+    issuedAt: z.union([z.literal(""), z.iso.date()]).default(""),
+    credentialId: short.default(""),
+    credentialUrl: url.default(""),
+    coverMediaId: mediaId,
+    certificateMediaId: mediaId,
+    sortOrder: z.number().int().min(0).default(0),
+    isVisible: z.boolean().default(true),
+  })
+  .strict();
 export const serviceSchema = z
   .object({
     id: key,
@@ -181,6 +195,7 @@ export const contentSchema = z
         about: z.boolean(),
         projects: z.boolean(),
         skills: z.boolean(),
+        certificates: z.boolean().default(true),
         services: z.boolean(),
         contact: z.boolean(),
       })
@@ -205,6 +220,7 @@ export const schemas: Record<string, z.ZodType<any>> = {
   "skill-groups": skillsSchema,
   settings: settingsSchema,
   projects: projectSchema,
+  certificates: certificateSchema,
   services: serviceSchema,
 };
 export const saveSchema = z

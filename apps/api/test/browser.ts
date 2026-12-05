@@ -10,6 +10,8 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import sharp from "sharp";
+import { PDFDocument } from "pdf-lib";
 const root = path.resolve(__dirname, "../../.."),
   requireRoot = createRequire(path.join(root, "package.json"));
 const { chromium } = requireRoot("@playwright/test");
@@ -92,6 +94,7 @@ async function run() {
     const context = await browser.newContext({ reducedMotion: "reduce" }),
       page = await context.newPage(),
       errors: string[] = [];
+    context.setDefaultTimeout(15000);
     page.on("pageerror", (e: any) => errors.push(e.message));
     await fs.mkdir(path.join(root, "qa/phase2"), { recursive: true });
     await check(
@@ -102,6 +105,7 @@ async function run() {
         assert.equal(await page.locator(".project-card").count(), 3);
         assert.equal(await page.locator(".skill-pills span").count(), 9);
         assert.equal(await page.locator(".service-card").count(), 6);
+        assert.equal(await page.locator("#certificates .certificates-empty").count(), 1);
         assert.equal(await page.locator("a[download]").count(), 0);
         assert.equal(await page.locator(".project-cover-note").count(), 3);
         await page.screenshot({
@@ -188,7 +192,7 @@ async function run() {
           "",
         );
         await page.route("**/public/contact", (route: any) =>
-          route.fulfill({ status: 503, body: "{}" }),
+          route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ code: "SERVER_ERROR" }) }),
         );
         await page.getByLabel("Full name", { exact: true }).fill("Preserve me");
         await page
@@ -400,6 +404,65 @@ async function run() {
         await admin.getByRole('status').filter({hasText:'Saved successfully'}).waitFor();
         await page.reload();await page.locator('.skill-pills').first().waitFor();
         assert.equal(await page.locator('.skill-pills span').count(),visible?9:8);
+      }
+    });
+    await check("Admin uploads certificate files and publishes bilingual certificates to responsive public cards", async () => {
+      const provider = process.env.MEDIA_STORAGE_PROVIDER, directory = process.env.LOCAL_UPLOAD_DIR;
+      process.env.MEDIA_STORAGE_PROVIDER = "local";
+      process.env.LOCAL_UPLOAD_DIR = await fs.mkdtemp(path.join(root, "qa/phase2/certificate-uploads-"));
+      try {
+        const pdf = await PDFDocument.create(); pdf.addPage();
+        const png = await sharp({ create: { width: 720, height: 510, channels: 3, background: "#e7ecdd" } }).png().toBuffer();
+        await admin.getByRole("button", { name: "Media library", exact: true }).first().click();
+        for (const file of [
+          { name: "browser-certificate.png", mimeType: "image/png", buffer: png },
+          { name: "browser-certificate.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) },
+        ]) {
+          await admin.locator("select[name=kind]").selectOption("certificate");
+          await admin.getByLabel("Arabic alt", { exact: true }).fill("شهادة اختبار");
+          await admin.getByLabel("English alt", { exact: true }).fill("Test certificate");
+          await admin.locator("input[type=file]").setInputFiles(file);
+          await admin.getByRole("button", { name: "Upload file", exact: true }).click();
+          await admin.getByRole("status").filter({ hasText: "Saved successfully" }).waitFor();
+        }
+        await admin.getByRole("button", { name: "Certificates", exact: true }).first().click();
+        await admin.getByRole("button", { name: "Add ＋", exact: true }).click();
+        await admin.getByLabel("Stable slug", { exact: true }).fill("browser-certificate");
+        for (const [index, ar, en] of [[0, "شهادة تطوير الويب", "Web Development Certificate"], [1, "جهة تدريب تجريبية", "Test Learning Organization"]] as const) {
+          const field = admin.locator(".editor fieldset.bilingual").nth(index);
+          await field.getByLabel("Arabic", { exact: true }).fill(ar);
+          await field.getByLabel("English", { exact: true }).fill(en);
+        }
+        await admin.getByLabel("Issue date", { exact: true }).fill("2026-12-06");
+        await admin.getByLabel("Credential ID (optional)", { exact: true }).fill("WEB-2026-001");
+        await admin.getByLabel("Verification URL (optional)", { exact: true }).fill("https://example.test/verify/WEB-2026-001");
+        await admin.getByLabel("Cover", { exact: true }).selectOption({ label: "browser-certificate.png (certificate)" });
+        await admin.getByLabel("Certificate PDF", { exact: true }).selectOption({ label: "browser-certificate.pdf (certificate)" });
+        await admin.getByRole("button", { name: "Save changes", exact: true }).click();
+        await admin.getByRole("status").filter({ hasText: "Saved successfully" }).waitFor();
+        for (const lang of ["ar", "en"]) for (const theme of ["dark", "light"]) {
+          await page.evaluate(({ lang, theme }: any) => { localStorage.setItem("portfolio-locale", lang); localStorage.setItem("portfolio-theme", theme); }, { lang, theme });
+          await page.reload(); await page.locator(".certificate-card").waitFor();
+          const image = page.locator(".certificate-preview img");
+          await image.scrollIntoViewIfNeeded();
+          await image.evaluate((img: HTMLImageElement) => img.decode());
+          assert.equal(await page.locator(".certificate-links a").count(), 2);
+          const documentLink = await page.locator(".certificate-links a").first().getAttribute("href");
+          const response = await fetch(documentLink!); assert.equal(response.status, 200);
+          assert.equal(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString(), "%PDF-");
+          for (const width of [320, 375, 768, 1024, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.locator("#certificates").scrollIntoViewIfNeeded();
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang}/${theme}/${width} overflow`);
+            if (width === 375 || width === 1440) await page.locator("#certificates").screenshot({ path: path.join(root, `qa/phase2/certificates-${lang}-${theme}-${width}.png`) });
+          }
+          const scan = await new AxeBuilder({ page }).include("#certificates").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+          assert.equal(scan.violations.length, 0, JSON.stringify(scan.violations));
+        }
+        await admin.getByRole("button", { name: "×", exact: true }).first().click();
+      } finally {
+        if (provider === undefined) delete process.env.MEDIA_STORAGE_PROVIDER; else process.env.MEDIA_STORAGE_PROVIDER = provider;
+        if (directory === undefined) delete process.env.LOCAL_UPLOAD_DIR; else process.env.LOCAL_UPLOAD_DIR = directory;
       }
     });
     await check(

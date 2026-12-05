@@ -30,7 +30,7 @@ import {
 export async function validateFile(file: Express.Multer.File, kind: string) {
   const maxImage = Number(process.env.MAX_IMAGE_BYTES || 5242880),
     maxPdf = Number(process.env.MAX_PDF_BYTES || 10485760);
-  if (kind === "cv") {
+  if (kind === "cv" || (kind === "certificate" && (file.mimetype === "application/pdf" || /\.pdf$/i.test(file.originalname)))) {
     if (file.size > maxPdf) throw new PayloadTooLargeException();
     if (
       file.mimetype !== "application/pdf" ||
@@ -155,6 +155,7 @@ export class Media {
           "portrait",
           "project_cover",
           "project_gallery",
+          "certificate",
           "cv",
           "og_image",
           "other",
@@ -164,7 +165,7 @@ export class Media {
       })
       .strict()
       .parse(body);
-    if (b.kind !== "cv" && (!b.altAr.trim() || !b.altEn.trim()))
+    if (b.kind !== "cv" && !(b.kind === "certificate" && file.mimetype === "application/pdf") && (!b.altAr.trim() || !b.altEn.trim()))
       throw new UnprocessableEntityException(
         "Arabic and English alt text required",
       );
@@ -240,12 +241,13 @@ export class Media {
       .findOne({ _id: id, status: "ready" })
       .lean();
     if (!record) throw new NotFoundException();
-    for (const k of ["profile", "settings", "projects"]) {
+    for (const k of ["profile", "settings", "projects", "certificates"]) {
       const clauses = [];
       for (const root of ["data", "published"])
         for (const f of [
           "portraitMediaId",
           "cvMediaId",
+          "certificateMediaId",
           "coverMediaId",
           "ogImageMediaId",
           "galleryMediaIds",

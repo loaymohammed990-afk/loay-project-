@@ -1,5 +1,15 @@
 export type Locale = 'ar' | 'en';
 export type Localized = Record<Locale, string>;
+export interface Certificate {
+  id: string;
+  title: Localized;
+  issuer: Localized;
+  issuedAt?: string;
+  credentialId?: string;
+  credentialUrl?: string;
+  image?: string;
+  document?: string;
+}
 export interface Project {
   id: string;
   name: Localized;
@@ -31,5 +41,6 @@ export interface Portfolio {
   };
   skillGroups: { id: string; title: Localized; items: string[] }[];
   projects: Project[];
+  certificates?: Certificate[];
   services: { id: string; icon: string; title: Localized; description: Localized }[];
 }

@@ -8,6 +8,7 @@ export const navigation = [
   "projects",
   "about",
   "skills",
+  "certificates",
   "services",
   "contact",
 ] as const;
@@ -38,7 +39,7 @@ export function assetUrl(value?: string): string | undefined {
         !url.search &&
         !url.hash &&
         url.pathname.startsWith(prefix) &&
-        /^(portrait|project_cover|project_gallery|cv|og_image|other)\/[a-f0-9-]{36}\.(webp|pdf)$/.test(
+        /^(portrait|project_cover|project_gallery|certificate|cv|og_image|other)\/[a-f0-9-]{36}\.(webp|pdf)$/.test(
           url.pathname.slice(prefix.length),
         ) &&
         (url.protocol === "https:" ||

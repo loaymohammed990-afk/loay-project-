@@ -4,6 +4,7 @@ import Header from './components/Header';
 import Hero, { SocialLinks } from './components/Hero';
 import ProjectModal from './components/ProjectModal';
 import ContactForm from './components/ContactForm';
+import Certificates from './components/Certificates';
 import { assetUrl, dictionary, initialPreference, setMetadata } from './data';
 import { usePortfolio } from './api/portfolio';
 import type { Locale, Project } from './types';
@@ -85,6 +86,7 @@ export default function App() {
             <div className="skills-groups">{portfolio.skillGroups.map(group => { const Icon = skillIcons[group.id as keyof typeof skillIcons] ?? Code2; return <div className="skill-group" key={group.id} data-reveal><h3><Icon size={20} aria-hidden="true"/>{group.title[locale]}</h3><div className="skill-pills">{group.items.map(item => <span key={item} dir="ltr">{item}</span>)}</div></div>; })}</div>
           </div>
         </div></section>
+        <Certificates t={t} locale={locale}/>
         <section className="section services-section" id="services" hidden={!portfolio.content.enabled.services}><div className="container">
           <SectionHeading tag={t.servicesTag} title={t.servicesTitle} accent={t.servicesAccent} description={t.servicesIntro}/>
           <div className="services-grid">{portfolio.services.map(service => { const Icon = serviceIcons[service.icon as keyof typeof serviceIcons] ?? Code2; return <article className="service-card" key={service.id} data-reveal><details name="portfolio-services"><summary><span className="service-icon"><Icon size={24} aria-hidden="true"/></span><h3>{service.title[locale]}</h3><Plus className="service-plus" size={22} aria-hidden="true"/></summary><div className="service-body"><p>{service.description[locale]}</p><a className="text-link" href="#contact" aria-label={`${t.serviceContact} — ${service.title[locale]}`}>{t.serviceContact}</a></div></details></article>; })}</div>

@@ -3,7 +3,7 @@ import { ServiceUnavailableException } from "@nestjs/common";
 export const storageProvider = (): "local" | "r2" =>
   process.env.MEDIA_STORAGE_PROVIDER === "local" ? "local" : "r2";
 export const mediaKeyPattern =
-  /^(portrait|project_cover|project_gallery|cv|og_image|other)\/[a-f0-9-]{36}\.(webp|pdf)$/;
+  /^(portrait|project_cover|project_gallery|certificate|cv|og_image|other)\/[a-f0-9-]{36}\.(webp|pdf)$/;
 export function localMediaPath(key: string) {
   if (!mediaKeyPattern.test(key)) throw new Error("Invalid media key");
   const root = path.resolve(

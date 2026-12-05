@@ -98,6 +98,26 @@ img { max-width: 100%; }
 /* Tool cards, using shared type sizes rather than skill percentages. */
 .skills-layout { display: grid; gap: 25px; }.skills-feature { display: flex; align-items: center; justify-content: space-between; gap: 30px; padding-bottom: 30px; border-bottom: 1px solid var(--line); }.skills-feature-top { display: flex; align-items: center; gap: 12px; font-size: var(--font-small); color: var(--accent); }.skills-feature h3 { font-size: var(--font-title); margin: 0; font-weight: 700; }.skills-feature p { font-size: var(--font-small); color: var(--muted); margin: 0; }
 .skills-groups { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; }.skill-group { padding: 30px; background: var(--surface); border: 1px solid var(--line); border-radius: 23px; }.skill-group h3 { display: flex; align-items: center; gap: 12px; font-size: 1.25rem; font-weight: 700; margin: 0 0 25px; }.skill-group h3 svg { color: var(--accent); }.skill-pills, .tags { display: flex; flex-wrap: wrap; gap: 9px; }.skill-pills span, .tags span { padding: 8px 13px; font: 500 var(--font-small) var(--font-latin); border: 1px solid var(--line-strong); border-radius: 25px; color: var(--muted); }
+/* Certificates share the site's palette and adapt to both reading directions. */
+.certificates-section { border-top: 1px solid var(--line); }
+.certificates-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; }
+.certificate-card { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 23px; background: var(--surface); }
+.certificate-preview, .certificate-placeholder { display: grid; place-items: center; aspect-ratio: 1.42; padding: 22px; background: var(--surface-2); color: var(--accent); }
+.certificate-preview img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.certificate-preview:hover { background: var(--input); }
+.certificate-body { padding: 26px; overflow-wrap: anywhere; }
+.certificate-issuer { color: var(--accent); font-size: var(--font-small); }
+.certificate-body h3 { font-size: var(--font-title); line-height: 1.5; margin: 12px 0 16px; }
+.certificate-date, .certificate-id { color: var(--muted); font-size: var(--font-small); margin: 8px 0; }
+.certificate-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 18px; }
+.certificate-links .text-link { font-size: var(--font-small); }
+.certificates-empty { display: grid; justify-items: center; text-align: center; padding: 48px 24px; border: 1px dashed var(--line-strong); border-radius: 23px; background: var(--surface); }
+.certificate-empty-icon { display: grid; place-items: center; width: 76px; height: 76px; background: var(--surface-2); color: var(--accent); border-radius: 50%; }
+.certificates-empty h3 { font-size: var(--font-title); line-height: 1.5; margin: 24px 0 10px; }
+.certificates-empty p { color: var(--muted); margin: 0; max-width: 460px; }
+@media (min-width:971px) and (max-width:1200px) { .desktop-nav { gap: 14px; }.nav-wrap { gap: 18px; }.nav-contact { display: none; } }
+@media (max-width:970px) { .certificates-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width:600px) { .certificates-grid { grid-template-columns: 1fr; }.certificate-body { padding: 24px; } }
 /* Six expandable service tiles, with one open at a time. */
 .services-section { background: var(--bg-2); border-block: 1px solid var(--line); }.services-section .section-heading { margin-inline: auto; text-align: center; }.services-section .section-heading p { margin-inline: auto; }.services-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }.service-card { border: 1px solid var(--line); border-radius: 20px; background: var(--surface); transition: border-color .2s; }.service-card:hover { border-color: var(--line-strong); }.service-card summary { display: flex; align-items: center; gap: 18px; list-style: none; min-height: 116px; padding: 25px; }.service-card summary::-webkit-details-marker { display: none; }.service-card h3 { font-size: 1.25rem; line-height: 1.5; font-weight: 700; margin: 0; flex: 1; }.service-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--surface-2); color: var(--accent); }.service-plus { color: var(--muted); transition: transform .2s; }.service-card details[open] .service-plus { transform: rotate(45deg); color: var(--accent); }.service-card:has(details[open]) { border-color: var(--line-strong); }.service-body { padding: 0 25px 28px; }.service-body p { margin: 0 0 14px; }.service-body .text-link { padding-block: 0; }
 .process-line { margin-top: 50px; padding-top: 35px; border-top: 1px solid var(--line); }.process-line h3 { font-size: var(--font-title); margin: 0 0 25px; }.process-line ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 25px; }.process-line li { display: flex; align-items: center; gap: 12px; padding-block: 10px; color: var(--muted); font-size: var(--font-body); }.process-line svg { color: var(--accent); }

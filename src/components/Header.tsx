@@ -28,7 +28,7 @@ export default function Header({ t, locale, theme, active, onLocale, onTheme }: 
         <span className="brand-mark" dir="ltr">LM<span>.</span></span><span className="brand-text" dir="ltr">loay<span>/</span></span>
       </a>
       <nav id="main-navigation" aria-label={t.navigation} className={`desktop-nav ${open ? 'nav-open' : ''}`}>
-        {navigation.filter(id => content.enabled[id]).map(id => <a key={id} href={`#${id}`} aria-current={active === id ? 'location' : undefined} className={active === id ? 'nav-active' : ''} onClick={() => setOpen(false)}>{t.nav[id]}</a>)}
+        {navigation.filter(id => content.enabled[id] ?? id === 'certificates').map(id => <a key={id} href={`#${id}`} aria-current={active === id ? 'location' : undefined} className={active === id ? 'nav-active' : ''} onClick={() => setOpen(false)}>{t.nav[id]}</a>)}
       </nav>
       <div className="nav-actions">
         <button className="icon-button language-button" onClick={onLocale} aria-label={`${locale === 'ar' ? 'EN' : 'AR'} — ${t.switchLanguage}`} lang={locale === 'ar' ? 'en' : 'ar'}>{locale === 'ar' ? 'EN' : 'AR'}</button>

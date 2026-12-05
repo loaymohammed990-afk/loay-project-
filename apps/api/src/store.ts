@@ -27,6 +27,7 @@ export class Store {
       "skill-groups": "skill_groups",
       settings: "site_settings",
       projects: "projects",
+      certificates: "certificates",
       services: "services",
     })) {
       const schema = new Schema(
