@@ -32,7 +32,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.palette = portfolio.settings.themePreset;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#111310' : '#f7f9f2');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0b0c0e' : '#faf9f6');
     try { localStorage.setItem('portfolio-theme', theme); } catch { /* Preferences are optional. */ }
   }, [theme, portfolio.settings.themePreset]);
   useEffect(() => {
