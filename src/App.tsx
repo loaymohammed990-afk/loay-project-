@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Braces, CirclePlus, Code2, Figma, GitBranch, GraduationCap, LayoutDashboard, Mail, MonitorSmartphone, MousePointer2, PanelsTopLeft, PanelTop, Phone, Plus, MessagesSquare, ScanEye, TerminalSquare } from 'lucide-react';
 import Header from './components/Header';
 import Hero, { SocialLinks } from './components/Hero';
@@ -8,6 +8,7 @@ import Certificates from './components/Certificates';
 import { assetUrl, dictionary, initialPreference, setMetadata } from './data';
 import { usePortfolio } from './api/portfolio';
 import type { Locale, Project } from './types';
+import { usePortfolioMotion } from './motion/usePortfolioMotion';
 
 function SectionHeading({ tag, title, accent, description }: { tag: string; title: string; accent: string; description: string }) {
   return <div className="section-heading" data-reveal><span className="eyebrow">{tag}</span><h2>{title} <span className="text-gradient">{accent}</span></h2><p>{description}</p></div>;
@@ -23,6 +24,8 @@ export default function App() {
   const [selected, setSelected] = useState<Project | null>(null);
   const [active, setActive] = useState('home');
   const [cv, setCv] = useState<string>();
+  const motionScope = useRef<HTMLDivElement>(null);
+  usePortfolioMotion(motionScope, portfolio, filter);
   const t = {...dictionary[locale], ...portfolio.content[locale]};
   const { profile } = portfolio;
   useEffect(() => {
@@ -50,19 +53,15 @@ export default function App() {
     return () => controller.abort();
   }, [profile.cv]);
   useEffect(() => {
-    const reveals = new IntersectionObserver(entries => entries.forEach(entry => {
-      if (entry.isIntersecting) { entry.target.classList.add('is-visible'); reveals.unobserve(entry.target); }
-    }), { threshold: 0.06 });
-    document.querySelectorAll('[data-reveal]').forEach(item => reveals.observe(item));
     const sections = new IntersectionObserver(entries => entries.forEach(entry => { if (entry.isIntersecting) setActive(entry.target.id); }), { rootMargin: '-15% 0px -55% 0px' });
     document.querySelectorAll('main section[id]').forEach(item => sections.observe(item));
-    return () => { reveals.disconnect(); sections.disconnect(); };
+    return () => sections.disconnect();
   }, [filter, portfolio]);
   const projects = portfolio.projects.filter(project => filter === 'all' || project.category === filter);
 
   return <>
     <a className="skip-link" href="#main">{t.skip}</a>
-    <div className="site-shell"><div className="page-grid" aria-hidden="true"/>
+    <div className="site-shell" ref={motionScope}><div className="scroll-progress" aria-hidden="true"/>
       <Header t={t} locale={locale} theme={theme} active={active} onLocale={() => setLocale(locale === 'ar' ? 'en' : 'ar')} onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}/>
       <main id="main" tabIndex={-1}>
         {portfolio.content.enabled.home && <Hero t={t} locale={locale}/>}

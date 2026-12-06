@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -b --pretty false",
+    "test:motion": "node --experimental-strip-types --test scripts/motion.test.ts",
     "test:qa": "npm run test:browser --prefix apps/api",
     "test:legacy": "node scripts/qa.mjs",
     "dev": "vite --host 0.0.0.0",
