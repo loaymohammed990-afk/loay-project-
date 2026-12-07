@@ -9,6 +9,7 @@ import { Store } from "./store";
 import { schemas, saveSchema, revisionSchema } from "./validation";
 import { z } from "zod";
 import { mediaPublicUrl } from "./storage";
+import { technologyEntries } from "./technologies";
 export const singleton = ["profile", "content", "skill-groups", "settings"];
 export const resources = [...singleton, "projects", "services", "certificates", "experiences"];
 export function publicFields(kind: string, d: any): any {
@@ -35,7 +36,7 @@ export function publicFields(kind: string, d: any): any {
       details: d.details,
       image: d.image,
       illustrative: d.illustrative,
-      technologies: d.technologies,
+      technologyIds: d.technologyIds || [],
       role: d.role,
       demo: d.demo,
       repository: d.repository,
@@ -77,6 +78,7 @@ export class Cms {
       "coverMediaId",
       "ogImageMediaId",
       "galleryMediaIds",
+      "imageMediaId",
     ]) {
       const ids = Array.isArray(d[field])
         ? d[field]
@@ -95,6 +97,23 @@ export class Cms {
         )
           throw new UnprocessableEntityException("Incorrect media type");
       }
+    }
+    for (const group of d.groups || [])
+      for (const item of group.items) await this.references(item);
+  }
+  async technologyReferences(kind: string, data: any, publish = false) {
+    if (kind === "projects" && data.technologyIds.length) {
+      const skills = await this.model("skill-groups").findOne({ key: "primary" }).lean();
+      const allowed = new Set(technologyEntries(publish ? skills?.published : skills?.data).map(t => t.id));
+      if (data.technologyIds.some((id: string) => !allowed.has(id)))
+        throw new UnprocessableEntityException("Choose existing published technologies");
+    }
+    if (kind === "skill-groups") {
+      const allowed = new Set(technologyEntries(data).map(t => t.id));
+      const projects = await this.model("projects").find({}).lean();
+      if (projects.some((p: any) => [p.data, p.published].some(d =>
+        d?.technologyIds?.some((id: string) => !allowed.has(id)))))
+        throw new ConflictException("Technology is in use by a project");
     }
   }
   validatePublish(kind: string, d: any) {
@@ -141,6 +160,7 @@ export class Cms {
     if (!singleton.includes(kind) && data.id !== id)
       throw new UnprocessableEntityException("Slug is immutable");
     await this.references(data);
+    await this.technologyReferences(kind, data, !!b.publish);
     if (b.publish) this.validatePublish(kind, data);
     const update: any = { data, $inc: { revision: 1 } };
     if (b.publish) {
@@ -171,6 +191,7 @@ export class Cms {
     const envelope = z.object({ data: z.unknown() }).strict().parse(body);
     const data = schemas[kind].parse(envelope.data);
     await this.references(data);
+    await this.technologyReferences(kind, data);
     const saved = await this.model(kind).create({ key: data.id, data });
     await this.store.audit(actor, "create", `${kind}/${data.id}`);
     return saved;
@@ -200,6 +221,7 @@ export class Cms {
     if (!doc) throw new ConflictException("Revision conflict");
     if (action === "publish") {
       await this.references(doc.data);
+      await this.technologyReferences(kind, doc.data, true);
       this.validatePublish(kind, doc.data);
     }
     const update: any = {
@@ -232,8 +254,19 @@ export class Cms {
       .lean();
     return mediaPublicUrl(m);
   }
-  async project(d: any) {
+  async publicTechnologies(skills: any) {
+    return Promise.all(technologyEntries(skills)
+      .filter(t => t.group.isVisible && t.isVisible)
+      .map(async t => ({ id: t.id, label: t.label, image: await this.mediaUrl(t.imageMediaId) })));
+  }
+  async project(d: any, technologies?: any[]) {
     const p = publicFields("projects", d);
+    if (!technologies) {
+      const skills = await this.model("skill-groups").findOne({ key: "primary", status: "published" }).lean();
+      technologies = await this.publicTechnologies(skills?.published);
+    }
+    const catalog = new Map(technologies.map(t => [t.id, t]));
+    p.technologies = (d.technologyIds || []).flatMap((id: string) => catalog.has(id) ? [catalog.get(id)] : []);
     if (d.coverMediaId) p.image = await this.mediaUrl(d.coverMediaId);
     p.gallery = await Promise.all(
       (d.galleryMediaIds || []).map((id: string) => this.mediaUrl(id)),
@@ -272,6 +305,8 @@ export class Cms {
     profile.cv = await this.mediaUrl(p.cvMediaId);
     const sort = (a: any, b: any) =>
       (a.published.sortOrder || 0) - (b.published.sortOrder || 0);
+    const technologies = await this.publicTechnologies(skills);
+    const catalog = new Map(technologies.map(t => [t.id, t]));
     return {
       profile,
       content: { ...c, enabled: { experiences: true, certificates: true, ...c.enabled } },
@@ -289,10 +324,10 @@ export class Cms {
           items: g.items
             .filter((s: any) => s.isVisible)
             .sort((a: any, b: any) => a.sortOrder - b.sortOrder)
-            .map((s: any) => s.label),
+            .map((s: any) => catalog.get(`${g.id}/${s.id}`)),
         })),
       projects: await Promise.all(
-        projects.sort(sort).map((d: any) => this.project(d.published)),
+        projects.sort(sort).map((d: any) => this.project(d.published, technologies)),
       ),
       services: services
         .filter((d: any) => d.published.isVisible)

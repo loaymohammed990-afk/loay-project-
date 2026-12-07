@@ -12,6 +12,8 @@ export class ApiError extends Error {
   }
 }
 const copy: Record<string, [string, string]> = {
+  TECHNOLOGY_IN_USE: ["التقنية مرتبطة بمشروع. أزل ارتباطها من المشاريع قبل حذفها أو تغيير معرّفها.", "This technology is used by a project. Remove project references before deleting it or changing its ID."],
+  TECHNOLOGY_UNAVAILABLE: ["اختر تقنيات موجودة وانشرها من قسم المهارات أولًا، ثم حدّث قائمة المشاريع.", "Choose existing technologies and publish them in Skills first, then refresh Projects."],
   NETWORK_ERROR: [
     "تعذر الاتصال بالخادم. تحقق من اتصالك ثم أعد المحاولة.",
     "Cannot reach the server. Check your connection and try again.",

@@ -1,3 +1,4 @@
+import TechnologyPill from './components/TechnologyPill';
 import { useEffect, useRef, useState } from 'react';
 import { Braces, CirclePlus, Code2, Figma, GitBranch, GraduationCap, LayoutDashboard, Mail, MonitorSmartphone, MousePointer2, PanelsTopLeft, PanelTop, Phone, Plus, MessagesSquare, ScanEye, TerminalSquare } from 'lucide-react';
 import Header from './components/Header';
@@ -84,7 +85,7 @@ export default function App() {
         <section className="section skills-section" id="skills" hidden={!portfolio.content.enabled.skills}><div className="container">
           <SectionHeading tag={t.skillsTag} title={t.skillsTitle} accent={t.skillsAccent} description={t.skillsIntro}/>
           <div className="skills-layout"><div className="skills-feature" data-reveal><div className="skills-feature-top"><TerminalSquare size={25} aria-hidden="true"/><span>{t.toolbox}</span></div><h3>{t.toolQuote}</h3><p>{t.toolNote}</p></div>
-            <div className="skills-groups">{portfolio.skillGroups.map(group => { const Icon = skillIcons[group.id as keyof typeof skillIcons] ?? Code2; return <div className="skill-group" key={group.id} data-reveal><h3><Icon size={20} aria-hidden="true"/>{group.title[locale]}</h3><div className="skill-pills">{group.items.map(item => <span key={item} dir="ltr">{item}</span>)}</div></div>; })}</div>
+            <div className="skills-groups">{portfolio.skillGroups.map(group => { const Icon = skillIcons[group.id as keyof typeof skillIcons] ?? Code2; return <div className="skill-group" key={group.id} data-reveal><h3><Icon size={20} aria-hidden="true"/>{group.title[locale]}</h3><div className="skill-pills">{group.items.map(item => <TechnologyPill key={item.id} technology={item}/>)}</div></div>; })}</div>
           </div>
         </div></section>
         <Certificates t={t} locale={locale}/>
@@ -100,7 +101,7 @@ export default function App() {
       </main>
       <footer className="footer"><div className="container footer-inner"><a className="footer-brand" href="#home" aria-label={`LM. — ${t.homeLabel}`} dir="ltr">LM<span>.</span></a><p>{profile.name[locale]} · {profile.role[locale]}<br/>© {new Date().getFullYear()} · {t.rights}</p><a className="back-top" href="#home">{t.backTop}</a></div></footer>
     </div>
-    {selected && <ProjectModal project={selected} locale={locale} t={t} onClose={() => setSelected(null)}/>}
+    {selected && <ProjectModal project={portfolio.projects.find(project => project.id === selected.id) || selected} locale={locale} t={t} onClose={() => setSelected(null)}/>}
   </>;
 }
 

@@ -237,7 +237,7 @@ export class Media {
       .findOne({ _id: id, status: "ready" })
       .lean();
     if (!record) throw new NotFoundException();
-    for (const k of ["profile", "settings", "projects", "certificates"]) {
+    for (const k of ["profile", "settings", "projects", "certificates", "skill-groups"]) {
       const clauses = [];
       for (const root of ["data", "published"])
         for (const f of [
@@ -249,6 +249,8 @@ export class Media {
           "galleryMediaIds",
         ])
           clauses.push({ [`${root}.${f}`]: id });
+      for (const root of ["data", "published"])
+        clauses.push({ [`${root}.groups.items.imageMediaId`]: id });
       if (await this.store.models[k].exists({ $or: clauses }))
         throw new ConflictException(
           "Media is in use by a draft or published record",

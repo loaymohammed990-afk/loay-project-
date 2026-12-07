@@ -2,6 +2,7 @@ import { useContext, useId } from "react";
 import { FieldErrors } from "./Feedback";
 import { MediaField } from "./MediaField";
 import { ApiError, describeError } from "./errors";
+import { TechnologyField } from "./TechnologyField";
 type Lang = "ar" | "en";
 const labels: Record<string, [string, string]> = {
   name: ["الاسم", "Name"],
@@ -45,7 +46,8 @@ const labels: Record<string, [string, string]> = {
   category: ["التصنيف", "Category"],
   illustrative: ["تصميم توضيحي", "Illustrative visual"],
   image: ["الصورة المحلية الموروثة", "Legacy image"],
-  technologies: ["التقنيات المؤكدة فقط", "Confirmed technologies only"],
+  technologyIds: ["تقنيات المشروع", "Project technologies"],
+  imageMediaId: ["صورة التقنية", "Technology image"],
   demo: ["رابط المشروع", "Live URL"],
   repository: ["المستودع", "Repository"],
   isFeatured: ["إبراز المشروع", "Featured"],
@@ -127,6 +129,7 @@ export function Editor({
   media,
   path = "",
   locked = false,
+  technologyGroups = [],
 }: {
   value: any;
   onChange: (v: any) => void;
@@ -134,6 +137,7 @@ export function Editor({
   media: any[];
   path?: string;
   locked?: boolean;
+  technologyGroups?: any[];
 }) {
   const validation = useContext(FieldErrors);
   const errorId = useId();
@@ -155,6 +159,8 @@ export function Editor({
   };
   const field = path.split(".").at(-1) || "",
     label = labels[field]?.[lang === "ar" ? 0 : 1] || field;
+  if (field === "technologyIds")
+    return <TechnologyField value={value} onChange={onChange} groups={technologyGroups} media={media} lang={lang} error={fieldError}/>;
   if (
     value === null ||
     field.endsWith("MediaId") ||
@@ -172,6 +178,7 @@ export function Editor({
               value={item}
               lang={lang}
               media={media}
+              technologyGroups={technologyGroups}
               path={`${path}.${i}`}
               onChange={(v) => onChange(value.map((x, n) => (n === i ? v : x)))}
             />
@@ -218,8 +225,9 @@ export function Editor({
                     }
                   : field === "items"
                     ? {
-                        id: `skill-${value.length + 1}`,
+                        id: `skill-${crypto.randomUUID()}`,
                         label: "",
+                        imageMediaId: null,
                         sortOrder: value.length,
                         isVisible: true,
                       }
@@ -248,6 +256,7 @@ export function Editor({
               path={path ? `${path}.${key}` : key}
               lang={lang}
               media={media}
+              technologyGroups={technologyGroups}
               locked={locked}
               onChange={(next) => onChange({ ...value, [key]: next, ...(key === "isCurrent" && next ? { endDate: "" } : {}) })}
             />

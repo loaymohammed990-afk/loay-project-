@@ -404,3 +404,7 @@ html[dir='rtl'] .scroll-progress { transform-origin: right; }
   .desktop-nav>a { width: 44px; height: 44px; }
   .nav-actions { gap: 8px; }
 }
+
+.technology-pill { display: inline-flex; align-items: center; gap: 8px; }
+.technology-pill img { flex: 0 0 24px; width: 24px; height: 24px; object-fit: contain; }
+.technology-pill img[hidden] { display: none; }

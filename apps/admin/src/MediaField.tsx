@@ -126,7 +126,7 @@ export function MediaField({ value, onChange, lang, media, field, label, error }
   const multiple = field === "galleryMediaIds";
   const ids = Array.isArray(value) ? value : value ? [value] : [];
   const pdf = ["cvMediaId", "certificateMediaId"].includes(field);
-  const kind = ({ portraitMediaId: "portrait", cvMediaId: "cv", certificateMediaId: "certificate", coverMediaId: "project_cover", galleryMediaIds: "project_gallery", ogImageMediaId: "og_image" } as Record<string, string>)[field];
+  const kind = ({ imageMediaId: "other", portraitMediaId: "portrait", cvMediaId: "cv", certificateMediaId: "certificate", coverMediaId: "project_cover", galleryMediaIds: "project_gallery", ogImageMediaId: "og_image" } as Record<string, string>)[field];
   const options = media.filter((m) => m.status === "ready" && (pdf ? m.mimeType === "application/pdf" : m.mimeType.startsWith("image/")));
   const visible = options.filter((m) => m.originalName.toLowerCase().includes(search.toLowerCase()));
   const say = (ar: string, en: string) => lang === "ar" ? ar : en;

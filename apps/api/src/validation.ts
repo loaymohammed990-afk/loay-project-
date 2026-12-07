@@ -73,7 +73,8 @@ export const projectSchema = z
       .regex(/^\/projects\/[a-z0-9-]+\.svg$/)
       .optional(),
     illustrative: z.boolean(),
-    technologies: z.array(short).max(40).default([]),
+    technologyIds: z.array(z.string().max(201).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/)).max(40).default([])
+      .refine(ids => new Set(ids).size === ids.length, "Duplicate technology"),
     role: localized.optional(),
     details: localized.optional(),
     clientName: short.optional(),
@@ -137,7 +138,7 @@ export const skillsSchema = z
           .object({
             id: key,
             title: localized,
-            items: z.array(z.object({id:key,label:short,sortOrder:z.number().int().min(0).default(0),isVisible:z.boolean().default(true)}).strict()).max(50),
+            items: z.array(z.object({id:key,label:short,imageMediaId:mediaId.default(null),sortOrder:z.number().int().min(0).default(0),isVisible:z.boolean().default(true)}).strict()).max(50),
             sortOrder: z.number().int().min(0).default(0),
             isVisible: z.boolean().default(true),
           })

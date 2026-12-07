@@ -32,7 +32,7 @@ const emptyProject = {
   description: { ar: "", en: "" },
   image: "/projects/al-wassabi.svg",
   illustrative: true,
-  technologies: [],
+  technologyIds: [],
   role: { ar: "", en: "" },
   details: { ar: "", en: "" },
   clientName: "",
@@ -86,6 +86,7 @@ function App() {
     [section, setSection] = useState("overview"),
     [payload, setPayload] = useState<any>(null),
     [media, setMedia] = useState<any[]>([]),
+    [technologyGroups, setTechnologyGroups] = useState<any[]>([]),
     [doc, setDoc] = useState<any>(null),
     [draft, setDraft] = useState<any>(null),
     [dirty, setDirty] = useState(false),
@@ -137,7 +138,7 @@ function App() {
     setFailure(null);
     setPayload(null);
     try {
-      const [nextPayload, nextMedia] = await Promise.all([
+      const [nextPayload, nextMedia, nextSkills] = await Promise.all([
         api(
           section === "security"
             ? "auth/sessions"
@@ -147,14 +148,18 @@ function App() {
                   : `?page=${page}&limit=20&search=${encodeURIComponent(search)}&status=${status}&sort=${sort}`),
         ),
         loadMedia(),
+        section === "projects" ? api("skill-groups") : Promise.resolve(null),
       ]);
       if (version !== loadVersion.current) return;
       setPayload(nextPayload);
+      setTechnologyGroups(nextSkills?.published?.groups || []);
       if (single.includes(section)) {
         setDoc(nextPayload);
         setDraft(structuredClone(section === "content"
           ? { ...nextPayload.data, enabled: { experiences: true, certificates: true, ...nextPayload.data.enabled } }
-          : nextPayload.data));
+          : section === "skill-groups"
+            ? { ...nextPayload.data, groups: nextPayload.data.groups.map((g: any) => ({ ...g, items: g.items.map((item: any) => ({ imageMediaId: null, ...item })) })) }
+            : nextPayload.data));
         setDirty(false);
       }
       setMedia(nextMedia);
@@ -500,6 +505,7 @@ function App() {
                     }}
                     lang={lang}
                     media={media}
+                    technologyGroups={technologyGroups}
                     locked={!!doc}
                   />
                 </fieldset>

@@ -15,10 +15,10 @@ try{
  await page.route('**/public/portfolio',route=>{requests++;return route.fulfill({status:version==='error'?503:200,contentType:'application/json',body:JSON.stringify(version==='current'?current:previous)});});
  await page.goto(base);await page.locator('.skill-pills span').first().waitFor();assert.equal(await page.locator('.skill-pills span').count(),count(previous));
  const refresh=async()=>{const next=page.waitForResponse(r=>r.url().endsWith('/public/portfolio'));await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await next;};
- version='current';await refresh();await page.locator('.skill-pills span').filter({hasText:added.trim()}).first().waitFor();assert.equal(await page.locator('.skill-pills span').count(),count(current));
+ version='current';await refresh();await page.locator('.skill-pills span').filter({hasText:added.label.trim()}).first().waitFor();assert.equal(await page.locator('.skill-pills span').count(),count(current));
  version='error';await refresh();assert.equal(await page.locator('.skill-pills span').count(),count(current));
  version='old';await page.waitForFunction(expected=>document.querySelectorAll('.skill-pills span').length===expected,count(previous),{timeout:20000});
  await page.unroute('**/public/portfolio');await refresh();await page.waitForFunction(expected=>document.querySelectorAll('.skill-pills span').length===expected,count(current));
- const skill=page.locator('.skill-pills span').filter({hasText:added.trim()}).first();await skill.scrollIntoViewIfNeeded();assert.equal(await skill.isVisible(),true);
- console.log(JSON.stringify({focusRefresh:true,backgroundFailurePreservesContent:true,periodicRefresh:true,actualPublishedSkills:count(current),addedSkill:added.trim(),requests}));
+ const skill=page.locator('.skill-pills span').filter({hasText:added.label.trim()}).first();await skill.scrollIntoViewIfNeeded();assert.equal(await skill.isVisible(),true);
+ console.log(JSON.stringify({focusRefresh:true,backgroundFailurePreservesContent:true,periodicRefresh:true,actualPublishedSkills:count(current),addedSkill:added.label.trim(),requests}));
 }finally{await browser.close();}

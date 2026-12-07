@@ -10,6 +10,7 @@ import { Store } from "./store";
 import { Cms } from "./cms";
 import { OwnerGuard } from "./auth";
 import { Media } from "./media";
+import { migrateTechnologies } from "./migrate-technologies";
 import {
   PublicController,
   AuthController,
@@ -76,5 +77,6 @@ export async function createApp() {
   );
   await app.init();
   await app.get(Store).indexes();
+  await migrateTechnologies(app.get(Store));
   return app;
 }

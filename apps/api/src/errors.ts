@@ -7,6 +7,8 @@ import {
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 const known: Record<string, string> = {
+  "Technology is in use by a project": "TECHNOLOGY_IN_USE",
+  "Choose existing published technologies": "TECHNOLOGY_UNAVAILABLE",
   "Invalid credentials": "INVALID_CREDENTIALS",
   "Current password incorrect": "CURRENT_PASSWORD_INCORRECT",
   "Revision conflict; reload before saving": "REVISION_CONFLICT",

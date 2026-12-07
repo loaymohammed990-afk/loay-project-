@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Store } from "./store";
 import { schemas, editorialKeys } from "./validation";
+import { migrateTechnologies } from "./migrate-technologies";
 export async function seed(store: Store) {
   const root = path.resolve(__dirname, "../../../");
   const data = JSON.parse(
@@ -68,10 +69,17 @@ export async function seed(store: Store) {
         })),
       },
     ],
-    projects: data.projects.map((p: any, i: number) => ({
-      ...p,
-      sortOrder: i,
-    })),
+    projects: data.projects.map((p: any, i: number) => {
+      const { technologies, ...rest } = p;
+      const technologyIds = (technologies || []).map((label: string) => {
+        for (const group of data.skillGroups) {
+          const index = group.items.indexOf(label);
+          if (index >= 0) return `${group.id}/${group.id}-${index + 1}`;
+        }
+        throw new Error(`Unknown seed technology: ${label}`);
+      });
+      return { ...rest, technologyIds, sortOrder: i };
+    }),
     services: data.services.map((s: any, i: number) => ({
       ...s,
       sortOrder: i,
@@ -94,4 +102,5 @@ export async function seed(store: Store) {
         { upsert: true, runValidators: true },
       );
     }
+  await migrateTechnologies(store);
 }
