@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { api, setCsrf, upload } from "./api";
+import { api, setCsrf } from "./api";
 import { Editor } from "./Editor";
+import { MediaLibraryContext, MediaUpload } from "./MediaField";
 import Feedback, { FieldErrors } from "./Feedback";
 import { ApiError } from "./errors";
 import "@fontsource/tajawal/400.css";
@@ -62,6 +63,15 @@ const emptyCertificate = {
   sortOrder: 0,
   isVisible: true,
 };
+async function loadMedia() {
+  const assets: any[] = [];
+  let page = 1;
+  while (true) {
+    const result = await api(`media?status=ready&limit=100&page=${page++}`);
+    assets.push(...result.items);
+    if (!result.items.length || assets.length >= result.total) return assets;
+  }
+}
 function App() {
   const loadVersion = useRef(0);
   const [lang, setLang] = useState<Lang>("ar"),
@@ -74,13 +84,13 @@ function App() {
     [draft, setDraft] = useState<any>(null),
     [dirty, setDirty] = useState(false),
     [busy, setBusy] = useState(false),
+    [mediaBusy, setMediaBusy] = useState(false),
     [notice, setNotice] = useState(""),
     [failure, setFailure] = useState<unknown>(null),
     [search, setSearch] = useState(""),
     [status, setStatus] = useState(""),
     [page, setPage] = useState(1),
-    [sort, setSort] = useState("-createdAt"),
-    [progress, setProgress] = useState(0);
+    [sort, setSort] = useState("-createdAt");
   const ar = lang === "ar",
     say = (a: string, e: string) => (ar ? a : e);
   useEffect(() => {
@@ -130,7 +140,7 @@ function App() {
                   ? ""
                   : `?page=${page}&limit=20&search=${encodeURIComponent(search)}&status=${status}&sort=${sort}`),
         ),
-        api("media?limit=100"),
+        loadMedia(),
       ]);
       if (version !== loadVersion.current) return;
       setPayload(nextPayload);
@@ -141,7 +151,7 @@ function App() {
           : nextPayload.data));
         setDirty(false);
       }
-      setMedia(nextMedia.items);
+      setMedia(nextMedia);
     } catch (e) {
       if (version === loadVersion.current) setFailure(e);
     }
@@ -150,6 +160,7 @@ function App() {
     if (user) void load();
   }, [user, section, page, search, status, sort]);
   function navigate(next: string) {
+    if (mediaBusy) return;
     if (next === section) return;
     if (
       dirty &&
@@ -182,6 +193,7 @@ function App() {
     }
   }
   function edit(row: any) {
+    if (mediaBusy) return;
     if (dirty && !window.confirm(say("تجاهل التعديلات؟", "Discard changes?")))
       return;
     setDoc(row);
@@ -285,7 +297,7 @@ function App() {
               required
             />
           </label>
-          <button disabled={busy}>{say("تسجيل الدخول", "Sign in")}</button>
+          <button disabled={busy || mediaBusy}>{say("تسجيل الدخول", "Sign in")}</button>
           <Feedback error={failure} notice={notice} locale={lang} />
           <button
             type="button"
@@ -299,6 +311,11 @@ function App() {
     );
   const editorVisible = draft !== null;
   return (
+    <MediaLibraryContext.Provider value={{
+      disabled: busy || mediaBusy,
+      onBusy: setMediaBusy,
+      onUploaded: (asset) => setMedia((current) => [asset, ...current.filter((m) => m._id !== asset._id)]),
+    }}>
     <div className="layout">
       <aside>
         <a
@@ -316,6 +333,7 @@ function App() {
           {sections.map(([id, a, e]) => (
             <button
               key={id}
+              disabled={mediaBusy}
               className={section === id ? "active" : ""}
               onClick={() => navigate(id)}
             >
@@ -356,7 +374,7 @@ function App() {
             </button>
             <button
               className="subtle"
-              disabled={busy}
+              disabled={busy || mediaBusy}
               onClick={() =>
                 void action(async () => {
                   await api("auth/logout", "POST");
@@ -438,12 +456,13 @@ function App() {
                   : `Revision ${doc?.revision ?? 0}`}
               </span>
               <div>
-                <button disabled={busy} onClick={() => void save()}>
+                <button disabled={busy || mediaBusy} onClick={() => void save()}>
                   {say("حفظ التغييرات", "Save changes")}
                 </button>
                 {!single.includes(section) && (
                   <button
                     className="subtle"
+                    disabled={busy || mediaBusy}
                     onClick={() => {
                       if (
                         !dirty ||
@@ -464,16 +483,18 @@ function App() {
             </div>
             {
               <FieldErrors.Provider value={{ error: failure, locale: lang }}>
-                <Editor
-                  value={draft}
-                  onChange={(v) => {
-                    setDraft(v);
-                    setDirty(true);
-                  }}
-                  lang={lang}
-                  media={media}
-                  locked={!!doc}
-                />
+                <fieldset className="editor-fields" disabled={busy || mediaBusy}>
+                  <Editor
+                    value={draft}
+                    onChange={(v) => {
+                      setDraft(v);
+                      setDirty(true);
+                    }}
+                    lang={lang}
+                    media={media}
+                    locked={!!doc}
+                  />
+                </fieldset>
               </FieldErrors.Provider>
             }
           </section>
@@ -527,7 +548,7 @@ function App() {
               </label>
               {["projects", "services", "certificates"].includes(section) && (
                 <button
-                  disabled={dirty}
+                  disabled={dirty || busy || mediaBusy}
                   onClick={() => {
                     setDoc(null);
                     setDraft(
@@ -543,78 +564,11 @@ function App() {
               )}
             </div>
             {section === "media" && (
-              <form
-                className="panel upload"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const form = e.currentTarget,
-                    d = new FormData(form),
-                    file = d.get("file") as File;
-                  void action(async () => {
-                    setProgress(0);
-                    await upload(
-                      file,
-                      String(d.get("kind")),
-                      String(d.get("altAr")),
-                      String(d.get("altEn")),
-                      setProgress,
-                    );
-                    form.reset();
-                    await load();
-                  });
-                }}
-              >
-                <h2>{say("رفع ملف آمن", "Upload media")}</h2>
-                <p>PNG / JPEG / WebP / AVIF ≤ 5 MiB · PDF ≤ 10 MiB</p>
-                {payload?.storageProvider === "local" && (
-                  <p>
-                    {say(
-                      "التخزين المحلي مفعّل. تُحفظ الملفات على هذا الجهاز، ويمكن تفعيل R2 لاحقًا.",
-                      "Local storage is active. Files are saved on this machine; R2 can be enabled later.",
-                    )}
-                  </p>
-                )}
-                <div className="filters">
-                  <label>
-                    {say("نوع الملف", "Purpose")}
-                    <select name="kind">
-                      {[
-                        "portrait",
-                        "project_cover",
-                        "project_gallery",
-                        "certificate",
-                        "cv",
-                        "og_image",
-                        "other",
-                      ].map((k) => (
-                        <option key={k}>{k}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {say("وصف عربي", "Arabic alt")}
-                    <input name="altAr" />
-                  </label>
-                  <label>
-                    {say("وصف إنجليزي", "English alt")}
-                    <input name="altEn" />
-                  </label>
-                </div>
-                <input
-                  name="file"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/avif,application/pdf"
-                  required
-                />
-                <progress
-                  value={progress}
-                  max="100"
-                  aria-label="Upload progress"
-                />
-                <button disabled={busy}>
-                  {say("رفع الملف", "Upload file")}
-                </button>
-              </form>
+              <section className="panel upload">
+                <h2>{say("رفع الوسائط", "Upload media")}</h2>
+                {payload?.storageProvider === "local" && <p>{say("التخزين المحلي مفعّل. تُحفظ الملفات على هذا الجهاز.", "Local storage is active. Files are saved on this machine.")}</p>}
+                <MediaUpload lang={lang} onComplete={async () => { await load(); }} />
+              </section>
             )}
             <div className="list">
               {payload?.items?.map((row: any) => (
@@ -666,7 +620,7 @@ function App() {
                         </button>
                         <button
                           className="subtle"
-                          disabled={busy}
+                          disabled={busy || mediaBusy}
                           onClick={() =>
                             void action(async () => {
                               await api(
@@ -682,7 +636,7 @@ function App() {
                         </button>
                         <button
                           className="subtle danger"
-                          disabled={busy}
+                          disabled={busy || mediaBusy}
                           onClick={() =>
                             void action(async () => {
                               await api(`${section}/${row.key}`, "DELETE", {
@@ -709,7 +663,7 @@ function App() {
                     {section === "media" && row.status === "ready" && (
                       <button
                         className="danger"
-                        disabled={busy}
+                        disabled={busy || mediaBusy}
                         onClick={() => {
                           if (
                             window.confirm(
@@ -796,11 +750,11 @@ function App() {
                 defaultValue={doc.adminNote}
               />
             </label>
-            <button disabled={busy}>{say("حفظ", "Save")}</button>
+            <button disabled={busy || mediaBusy}>{say("حفظ", "Save")}</button>
             <button
               className="danger"
               type="button"
-              disabled={busy}
+              disabled={busy || mediaBusy}
               onClick={() => {
                 if (
                   window.confirm(
@@ -864,7 +818,7 @@ function App() {
                   required
                 />
               </label>
-              <button disabled={busy}>{say("تغيير", "Change")}</button>
+              <button disabled={busy || mediaBusy}>{say("تغيير", "Change")}</button>
             </form>
             <section className="panel">
               <h2>{say("الجلسات النشطة", "Active sessions")}</h2>
@@ -875,7 +829,7 @@ function App() {
                     {s._id === payload.currentId ? "●" : ""}
                   </span>
                   <button
-                    disabled={busy}
+                    disabled={busy || mediaBusy}
                     onClick={() =>
                       void action(async () => {
                         await api(`auth/sessions/${s._id}`, "DELETE");
@@ -893,6 +847,7 @@ function App() {
         )}
       </main>
     </div>
+    </MediaLibraryContext.Provider>
   );
 }
 createRoot(document.getElementById("root")!).render(

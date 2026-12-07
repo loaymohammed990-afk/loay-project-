@@ -368,6 +368,16 @@ test("real MongoDB API integration", async (t) => {
               .status,
             "deleted",
           );
+          for (const fields of [{}, { altAr: "", altEn: "" }, { altAr: "   ", altEn: "Image only" }]) {
+            let upload = auth(agent.post("/api/v1/admin/media")).field("kind", "project_gallery");
+            for (const [key, value] of Object.entries(fields)) upload = upload.field(key, value);
+            const optional = await upload.attach("file", png, { filename: "optional.png", contentType: "image/png" }).expect(201);
+            assert.deepEqual(optional.body.alt, { ar: "", en: fields.altEn || "" });
+            await auth(agent.delete(`/api/v1/admin/media/${optional.body._id}`)).expect(200);
+          }
+          await auth(agent.post("/api/v1/admin/media"))
+            .field("kind", "project_gallery").field("altAr", "a".repeat(301))
+            .attach("file", png, { filename: "too-long.png", contentType: "image/png" }).expect(422);
         } finally {
           media.client = original;
         }

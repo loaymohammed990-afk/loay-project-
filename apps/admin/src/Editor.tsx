@@ -1,5 +1,6 @@
 import { useContext, useId } from "react";
 import { FieldErrors } from "./Feedback";
+import { MediaField } from "./MediaField";
 import { ApiError, describeError } from "./errors";
 type Lang = "ar" | "en";
 const labels: Record<string, [string, string]> = {
@@ -153,60 +154,7 @@ export function Editor({
     field.endsWith("MediaId") ||
     field === "galleryMediaIds"
   ) {
-    const options = media.filter(
-      (m) =>
-        m.status === "ready" &&
-        (["cvMediaId", "certificateMediaId"].includes(field)
-          ? m.mimeType === "application/pdf"
-          : m.mimeType !== "application/pdf"),
-    );
-    const select = (val: string, change: (v: any) => void) => (
-      <select
-        aria-label={label}
-        value={val || ""}
-        onChange={(e) => change(e.target.value || null)}
-      >
-        <option value="">{lang === "ar" ? "بدون ملف" : "No file"}</option>
-        {options.map((m) => (
-          <option key={m._id} value={m._id}>
-            {m.originalName} ({m.kind})
-          </option>
-        ))}
-      </select>
-    );
-    if (Array.isArray(value))
-      return (
-        <fieldset>
-          <legend>{label}</legend>
-          {value.map((id, i) => (
-            <div className="array-row" key={i}>
-              {select(id, (v) =>
-                onChange(value.map((x, n) => (n === i ? v : x))),
-              )}
-              <button
-                type="button"
-                onClick={() => onChange(value.filter((_, n) => n !== i))}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={() =>
-              onChange([...value, options[0]?._id].filter(Boolean))
-            }
-          >
-            ＋
-          </button>
-        </fieldset>
-      );
-    return (
-      <label>
-        {label}
-        {select(value, onChange)}
-      </label>
-    );
+    return <MediaField value={value} onChange={onChange} lang={lang} media={media} field={field} label={label} error={fieldError} />;
   }
   if (Array.isArray(value))
     return (

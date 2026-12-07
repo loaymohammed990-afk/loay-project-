@@ -10,7 +10,8 @@
     "seed": "tsx src/cli.ts seed",
     "owner": "tsx src/cli.ts owner",
     "test": "tsx --test test/*.test.ts",
-    "test:browser": "tsx test/browser.ts"
+    "test:browser": "tsx test/browser.ts",
+    "test:media-browser": "tsx test/media-browser.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.750.0",

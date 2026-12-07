@@ -160,15 +160,11 @@ export class Media {
           "og_image",
           "other",
         ]),
-        altAr: z.string().max(300),
-        altEn: z.string().max(300),
+        altAr: z.string().trim().max(300).default(""),
+        altEn: z.string().trim().max(300).default(""),
       })
       .strict()
       .parse(body);
-    if (b.kind !== "cv" && !(b.kind === "certificate" && file.mimetype === "application/pdf") && (!b.altAr.trim() || !b.altEn.trim()))
-      throw new UnprocessableEntityException(
-        "Arabic and English alt text required",
-      );
     const asset = await validateFile(file, b.kind),
       provider = storageProvider(),
       key = `${b.kind}/${randomUUID()}.${asset.extension}`;
