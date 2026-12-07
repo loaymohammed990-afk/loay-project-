@@ -93,3 +93,9 @@ Production deployment remains separate from local verification. Real R2 bucket u
 - Fixed section order; section visibility works. Skill groups and individual skills have visibility and order controls. UI button labels stay in technical translation files. No drag-and-drop page builder.
 - MFA, SMTP sending, SSR/prerender, traffic analytics, automatic backup jobs and message-retention deletion schedules are not implemented. No invented visitor statistics.
 - Owner must approve English name spelling, phone, portrait, CV, project roles/technologies/screenshots/links, final domains, privacy retention policy and optional blue palette. See CONTENT-PENDING.md.
+
+## Experience section — 2026-12-07
+
+Added bilingual experience management and a responsive public career timeline. Production builds pass for the public site, admin and API. All 21 API tests pass against an isolated MongoDB process, including date validation, bilingual publishing, draft isolation, revisions, ordering, visibility and archiving for experiences. Browser checks pass for creating/editing/hiding experiences and for Arabic/English, dark/light, widths 320/375/768/1440, with no experience WCAG AA violations or JavaScript errors. Mobile and desktop screenshots were inspected in `qa/phase2/experiences-*.png`.
+
+The browser suite ran on isolated ports 3300/5273/5274 because local development services were already running. The initial cold-load timeout and certificate media URL mismatch were rerun successfully with a longer startup allowance and `LOCAL_MEDIA_BASE_URL` matching the isolated API. Results: `qa/phase2/browser-results.json` plus successful retests in `qa/phase2/browser-retest-results.json`. Existing development services and owner content were not changed.

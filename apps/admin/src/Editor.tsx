@@ -16,6 +16,12 @@ const labels: Record<string, [string, string]> = {
   portraitMediaId: ["الصورة الشخصية", "Portrait"],
   cvMediaId: ["السيرة PDF", "CV PDF"],
   certificateMediaId: ["ملف الشهادة PDF", "Certificate PDF"],
+  experiences: ["الخبرات", "Experience"],
+  organization: ["الشركة / الجهة", "Company / organization"],
+  location: ["الموقع (اختياري)", "Location (optional)"],
+  startDate: ["تاريخ البداية", "Start date"],
+  endDate: ["تاريخ النهاية (اتركه فارغًا للعمل الحالي)", "End date (leave blank for current work)"],
+  isCurrent: ["أعمل هنا حاليًا", "I currently work here"],
   issuer: ["الجهة المانحة", "Issuing organization"],
   issuedAt: ["تاريخ الإصدار", "Issue date"],
   credentialId: ["رقم الشهادة (اختياري)", "Credential ID (optional)"],
@@ -243,7 +249,7 @@ export function Editor({
               lang={lang}
               media={media}
               locked={locked}
-              onChange={(next) => onChange({ ...value, [key]: next })}
+              onChange={(next) => onChange({ ...value, [key]: next, ...(key === "isCurrent" && next ? { endDate: "" } : {}) })}
             />
           ))}
       </fieldset>
@@ -300,7 +306,7 @@ export function Editor({
           dir={field === "en" ? "ltr" : field === "ar" ? "rtl" : undefined}
           value={text}
           disabled={locked && path === "id"}
-          type={field === "issuedAt" ? "date" : field === "credentialUrl" ? "url" : "text"}
+          type={["issuedAt", "startDate", "endDate"].includes(field) ? "date" : field === "credentialUrl" ? "url" : "text"}
           placeholder={field === "id" ? "my-project" : undefined}
           maxLength={field === "id" ? 100 : undefined}
           onChange={(e) => onChange(e.target.value)}

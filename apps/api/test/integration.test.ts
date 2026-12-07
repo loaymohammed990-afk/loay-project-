@@ -383,6 +383,44 @@ test("real MongoDB API integration", async (t) => {
         }
       },
     );
+    await t.test("experiences validate dates, publish bilingually, preserve drafts, order, hide and archive", async () => {
+      const base = "/api/v1/admin/experiences";
+      const portfolio = async () => (await request(http).get("/api/v1/public/portfolio").expect(200)).body;
+      const data = { id: "frontend-role", title: { ar: "مطور واجهات", en: "Frontend developer" },
+        organization: { ar: "جهة اختبار", en: "Test organization" },
+        description: { ar: "تطوير واجهات الويب", en: "Developing web interfaces" },
+        startDate: "2025-01-01", endDate: "", isCurrent: true };
+      await request(http).get(base).expect(401);
+      for (const invalid of [
+        { ...data, startDate: "2025-02-30" },
+        { ...data, isCurrent: false },
+        { ...data, endDate: "2024-12-01", isCurrent: false },
+        { ...data, endDate: "2026-01-01" },
+        { ...data, title: { ar: "<script>", en: "Role" } },
+      ]) await auth(agent.post(base)).send({ data: invalid }).expect(422);
+      let doc = (await auth(agent.post(base)).send({ data }).expect(201)).body;
+      assert.deepEqual((await portfolio()).experiences, []);
+      await auth(agent.post(base)).send({ data }).expect(409);
+      await agent.get(base + "?search=Frontend").expect(200).then(r => assert.equal(r.body.total, 1));
+      await agent.get(base + "/" + data.id).expect(200);
+      doc = (await auth(agent.post(base + "/" + data.id + "/publish")).send({ revision: doc.revision }).expect(201)).body;
+      assert.equal((await portfolio()).experiences[0].organization.en, data.organization.en);
+      assert.equal((await portfolio()).experiences[0].revision, undefined);
+      await auth(agent.patch(base + "/" + data.id)).send({ revision: 0, data }).expect(409);
+      await auth(agent.patch(base + "/" + data.id)).send({ revision: doc.revision, data: { ...doc.data, title: { ar: "", en: "" } }, publish: true }).expect(422);
+      doc = (await auth(agent.patch(base + "/" + data.id)).send({ revision: doc.revision, data: { ...doc.data, title: { ar: "مسودة", en: "Draft" } } }).expect(200)).body;
+      assert.equal((await portfolio()).experiences[0].title.en, data.title.en);
+      let second = (await auth(agent.post(base)).send({ data: { ...data, id: "earlier-role", sortOrder: 2, isCurrent: false, endDate: "2026-01-01" } }).expect(201)).body;
+      second = (await auth(agent.post(base + "/earlier-role/publish")).send({ revision: second.revision }).expect(201)).body;
+      assert.deepEqual((await portfolio()).experiences.map((x: any) => x.id), [data.id, "earlier-role"]);
+      doc = (await auth(agent.patch(base + "/" + data.id)).send({ revision: doc.revision, data: { ...data, isVisible: false }, publish: true }).expect(200)).body;
+      assert.equal((await portfolio()).experiences.length, 1);
+      await auth(agent.delete(base + "/" + data.id)).send({ revision: doc.revision }).expect(200);
+      await auth(agent.post(base + "/earlier-role/unpublish")).send({ revision: second.revision }).expect(201);
+      assert.deepEqual((await portfolio()).experiences, []);
+      await store.models.content.updateOne({ key: "primary" }, { $unset: { "published.enabled.experiences": 1 } });
+      assert.equal((await portfolio()).content.enabled.experiences, true);
+    });
     await t.test("certificates support validated media, publishing, ordering, visibility and archive", async () => {
       const media = app.get(Media), original = media.client.bind(media);
       const cdn = process.env.R2_PUBLIC_BASE_URL;

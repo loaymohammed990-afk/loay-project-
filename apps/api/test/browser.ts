@@ -406,6 +406,47 @@ async function run() {
         assert.equal(await page.locator('.skill-pills span').count(),visible?9:8);
       }
     });
+    await check("Admin manages bilingual experiences and public timeline across mobile layouts", async () => {
+      await admin.getByRole("button", { name: "Experience", exact: true }).first().click();
+      await admin.getByRole("button", { name: "Add ＋", exact: true }).click();
+      await admin.getByLabel("Stable slug", { exact: true }).fill("browser-experience");
+      for (const [index, ar, en] of [
+        [0, "مطور واجهات", "Frontend developer"], [1, "شركة اختبار", "Test company"],
+        [2, "عن بعد", "Remote"], [3, "تطوير واجهات متجاوبة\nتحسين تجربة المستخدم", "Building responsive interfaces\nImproving user experience"],
+      ] as const) {
+        const field = admin.locator(".editor fieldset.bilingual").nth(index);
+        await field.getByLabel("Arabic", { exact: true }).fill(ar);
+        await field.getByLabel("English", { exact: true }).fill(en);
+      }
+      await admin.getByLabel("Start date", { exact: true }).fill("2025-01-01");
+      await admin.getByLabel("End date (leave blank for current work)", { exact: true }).fill("2026-01-01");
+      await admin.getByLabel("I currently work here", { exact: true }).check();
+      assert.equal(await admin.getByLabel("End date (leave blank for current work)", { exact: true }).inputValue(), "");
+      await admin.getByRole("button", { name: "Save changes", exact: true }).click();
+      await admin.getByRole("status").filter({ hasText: "Saved successfully" }).waitFor();
+      for (const lang of ["ar", "en"]) for (const theme of ["dark", "light"]) {
+        await page.evaluate(({lang,theme}: any) => { localStorage.setItem("portfolio-locale",lang); localStorage.setItem("portfolio-theme",theme); }, {lang,theme});
+        for (const width of [320, 375, 768, 1440]) {
+          await page.setViewportSize({width,height:900}); await page.reload();
+          await page.locator(".experience-card").waitFor();
+          await page.locator("#experiences").scrollIntoViewIfNeeded();
+          assert.equal(await page.locator(".experience-card h3").innerText(), lang === "ar" ? "مطور واجهات" : "Frontend developer");
+          assert.equal(await page.locator(".experience-current").innerText(), lang === "ar" ? "حتى الآن" : "Present");
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          if(width === 375 || width === 1440) await page.locator("#experiences").screenshot({path:path.join(root, `qa/phase2/experiences-${lang}-${theme}-${width}.png`)});
+        }
+        const scan = await new AxeBuilder({page}).include("#experiences").withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze();
+        assert.deepEqual(scan.violations, []);
+      }
+      await admin.getByRole("button", { name: "×", exact: true }).first().click();
+      await admin.getByRole("button", { name: "Edit", exact: true }).first().click();
+      await admin.getByLabel("Visible", {exact:true}).uncheck();
+      await admin.getByRole("button", { name: "Save changes", exact: true }).click();
+      await admin.getByRole("status").filter({ hasText: "Saved successfully" }).waitFor();
+      await page.reload(); await page.locator("#experiences .certificates-empty").waitFor();
+      assert.equal(await page.locator(".experience-card").count(),0);
+      await admin.getByRole("button", { name: "×", exact: true }).first().click();
+    });
     await check("Admin uploads certificate files and publishes bilingual certificates to responsive public cards", async () => {
       const provider = process.env.MEDIA_STORAGE_PROVIDER, directory = process.env.LOCAL_UPLOAD_DIR;
       process.env.MEDIA_STORAGE_PROVIDER = "local";

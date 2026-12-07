@@ -291,6 +291,7 @@ export class AdminController {
         media: "media",
         projects: "projects",
         certificates: "certificates",
+        experiences: "experiences",
         services: "services",
       },
       model = this.store.models[aliases[kind]];
@@ -355,7 +356,7 @@ export class AdminController {
       if (!doc) throw new NotFoundException();
       return doc;
     }
-    if (!["projects", "services", "certificates"].includes(kind)) throw new NotFoundException();
+    if (!["projects", "services", "certificates", "experiences"].includes(kind)) throw new NotFoundException();
     const doc = await this.cms.model(kind).findOne({ key: id }).lean();
     if (!doc) throw new NotFoundException();
     return doc;

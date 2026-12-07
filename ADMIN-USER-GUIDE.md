@@ -22,3 +22,7 @@ R2 مُعدّ الآن للرفع الجديد، واختُبر رفع الصو�
 - **الأمان:** غيّر كلمة المرور (14 محرفًا على الأقل، أحرف كبيرة وصغيرة ورقم ورمز)، فيتم إلغاء جميع الجلسات. يمكنك إلغاء جلسة من قائمتها. راجع سجل العمليات. MFA مؤجل.
 
 English: Content pages open directly in the editor. Save changes publishes immediately without a preview or approval step. Project and service lists provide direct editing and creation. Media must upload successfully to the configured R2 bucket before selection. Messages and internal notes are private. Password changes revoke all sessions. Do not invent missing project details or enter secrets into content fields.
+
+## الخبرات
+
+من «الخبرات» اختر «إضافة»، ثم أدخل معرّفًا إنجليزيًا ثابتًا والمسمى والجهة والوصف بالعربية والإنجليزية. الموقع اختياري. حدّد تاريخ البداية والنهاية، أو فعّل «أعمل هنا حاليًا» لمسح تاريخ النهاية وعرض «حتى الآن». لا يمكن حفظ تاريخ نهاية أسبق من البداية. «حفظ التغييرات» ينشر مباشرة، ويمكن تعديل ترتيب العرض أو إخفاء الخبرة أو إلغاء نشرها أو أرشفتها. لإخفاء القسم كاملًا استخدم «محتوى الصفحات ← الأقسام المفعلة ← الخبرات». يظهر القسم بعد «عني»، ولا تُضاف خبرات افتراضية.

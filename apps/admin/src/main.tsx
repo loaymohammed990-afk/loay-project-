@@ -15,6 +15,7 @@ const sections = [
   ["content", "محتوى الصفحات", "Page content"],
   ["projects", "المشاريع", "Projects"],
   ["skill-groups", "المهارات", "Skills"],
+  ["experiences", "الخبرات", "Experience"],
   ["certificates", "الشهادات", "Certificates"],
   ["services", "الخدمات", "Services"],
   ["media", "مكتبة الوسائط", "Media library"],
@@ -50,6 +51,11 @@ const emptyService = {
   sortOrder: 0,
   isVisible: true,
   contactAnchor: "#contact",
+};
+const emptyExperience = {
+  id: "", title: { ar: "", en: "" }, organization: { ar: "", en: "" },
+  location: { ar: "", en: "" }, description: { ar: "", en: "" },
+  startDate: "", endDate: "", isCurrent: false, sortOrder: 0, isVisible: true,
 };
 const emptyCertificate = {
   id: "",
@@ -147,7 +153,7 @@ function App() {
       if (single.includes(section)) {
         setDoc(nextPayload);
         setDraft(structuredClone(section === "content"
-          ? { ...nextPayload.data, enabled: { certificates: true, ...nextPayload.data.enabled } }
+          ? { ...nextPayload.data, enabled: { experiences: true, certificates: true, ...nextPayload.data.enabled } }
           : nextPayload.data));
         setDirty(false);
       }
@@ -203,6 +209,8 @@ function App() {
           ? { ...emptyProject, ...row.data }
           : section === "services"
             ? { ...emptyService, ...row.data }
+            : section === "experiences"
+              ? { ...emptyExperience, ...row.data }
             : section === "certificates"
               ? { ...emptyCertificate, ...row.data }
             : row.data,
@@ -499,7 +507,7 @@ function App() {
             }
           </section>
         )}
-        {["projects", "services", "certificates", "messages", "media", "audit-logs"].includes(
+        {["projects", "services", "certificates", "experiences", "messages", "media", "audit-logs"].includes(
           section,
         ) && (
           <>
@@ -539,21 +547,21 @@ function App() {
                 <select value={sort} onChange={(e) => setSort(e.target.value)}>
                   <option value="-createdAt">{say("الأحدث", "Newest")}</option>
                   <option value="createdAt">{say("الأقدم", "Oldest")}</option>
-                  {["projects", "services", "certificates"].includes(section) && (
+                  {["projects", "services", "certificates", "experiences"].includes(section) && (
                     <option value="sortOrder">
                       {say("ترتيب العرض", "Display order")}
                     </option>
                   )}
                 </select>
               </label>
-              {["projects", "services", "certificates"].includes(section) && (
+              {["projects", "services", "certificates", "experiences"].includes(section) && (
                 <button
                   disabled={dirty || busy || mediaBusy}
                   onClick={() => {
                     setDoc(null);
                     setDraft(
                       structuredClone(
-                        section === "projects" ? emptyProject : section === "certificates" ? emptyCertificate : emptyService,
+                        section === "experiences" ? emptyExperience : section === "projects" ? emptyProject : section === "certificates" ? emptyCertificate : emptyService,
                       ),
                     );
                     setDirty(true);
@@ -613,7 +621,7 @@ function App() {
                     {row.data && <p>{row.data.description?.[lang]}</p>}
                   </div>
                   <div className="row-actions">
-                    {["projects", "services", "certificates"].includes(section) && (
+                    {["projects", "services", "certificates", "experiences"].includes(section) && (
                       <>
                         <button onClick={() => edit(row)}>
                           {say("تحرير", "Edit")}

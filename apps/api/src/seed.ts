@@ -17,6 +17,7 @@ export async function seed(store: Store) {
       projects: true,
       skills: true,
       certificates: true,
+      experiences: true,
       services: true,
       contact: true,
     },

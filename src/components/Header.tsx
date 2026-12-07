@@ -1,9 +1,9 @@
-import { Award, BriefcaseBusiness, Code2, House, LayoutGrid, Mail, Moon, SunMedium, UserRound } from 'lucide-react';
+import { Building2, Award, BriefcaseBusiness, Code2, House, LayoutGrid, Mail, Moon, SunMedium, UserRound } from 'lucide-react';
 import { navigation, type Copy } from '../data';
 import type { Locale } from '../types';
 import { usePortfolio } from '../api/portfolio';
 
-const icons = { home: House, projects: LayoutGrid, about: UserRound, skills: Code2, certificates: Award, services: BriefcaseBusiness, contact: Mail };
+const icons = { home: House, projects: LayoutGrid, about: UserRound, experiences: Building2, skills: Code2, certificates: Award, services: BriefcaseBusiness, contact: Mail };
 
 export default function Header({ t, locale, theme, active, onLocale, onTheme }: {
   t: Copy; locale: Locale; theme: 'dark' | 'light'; active: string; onLocale: () => void; onTheme: () => void;
@@ -15,7 +15,7 @@ export default function Header({ t, locale, theme, active, onLocale, onTheme }: 
         <span className="brand-mark" dir="ltr">{profile.initials}<span>.</span></span>
       </a>
       <nav id="main-navigation" aria-label={t.navigation} className="desktop-nav">
-        {navigation.filter(id => content.enabled[id] ?? id === 'certificates').map(id => {
+        {navigation.filter(id => content.enabled[id] ?? (id === 'certificates' || id === 'experiences')).map(id => {
           const Icon = icons[id];
           return <a key={id} href={`#${id}`} aria-label={t.nav[id]} aria-current={active === id ? 'location' : undefined} className={active === id ? 'nav-active' : ''}>
             <Icon size={22} aria-hidden="true"/><span className="nav-label">{t.nav[id]}</span>

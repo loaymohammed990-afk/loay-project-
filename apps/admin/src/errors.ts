@@ -109,6 +109,10 @@ const fields: Record<string, [string, string]> = {
   id: ["المعرّف", "Identifier"],
   name: ["الاسم", "Name"],
   title: ["العنوان", "Title"],
+  organization: ["الشركة / الجهة", "Company / organization"],
+  location: ["الموقع", "Location"],
+  startDate: ["تاريخ البداية", "Start date"],
+  endDate: ["تاريخ النهاية", "End date"],
   issuer: ["الجهة المانحة", "Issuing organization"],
   issuedAt: ["تاريخ الإصدار", "Issue date"],
   credentialId: ["رقم الشهادة", "Credential ID"],
@@ -172,6 +176,10 @@ export function describeError(error: unknown, locale: ErrorLocale) {
         i === 0
           ? "استخدم حروفًا إنجليزية صغيرة وأرقامًا وشرطة، مثل my-project."
           : "Use lowercase English letters, numbers and hyphens, for example my-project.";
+    else if (key === "startDate" || key === "endDate")
+      hint = i === 0
+        ? "أدخل تاريخًا صحيحًا؛ النهاية بعد البداية. اترك النهاية فارغة فقط عند تفعيل العمل الحالي."
+        : "Enter a valid date; end must follow start. Leave end blank only for current work.";
     else if (key === "email")
       hint =
         i === 0

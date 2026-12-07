@@ -10,9 +10,13 @@ import { schemas, saveSchema, revisionSchema } from "./validation";
 import { z } from "zod";
 import { mediaPublicUrl } from "./storage";
 export const singleton = ["profile", "content", "skill-groups", "settings"];
-export const resources = [...singleton, "projects", "services", "certificates"];
+export const resources = [...singleton, "projects", "services", "certificates", "experiences"];
 export function publicFields(kind: string, d: any): any {
   if (!d) return undefined;
+  if (kind === "experiences")
+    return { id: d.id, title: d.title, organization: d.organization,
+      location: d.location, description: d.description,
+      startDate: d.startDate, endDate: d.endDate, isCurrent: d.isCurrent };
   if (kind === "certificates")
     return {
       id: d.id,
@@ -97,6 +101,8 @@ export class Cms {
     const pairs =
       kind === "projects"
         ? [d.name, d.description]
+        : kind === "experiences"
+          ? [d.title, d.organization, d.description]
         : kind === "certificates"
           ? [d.title, d.issuer]
           : kind === "services"
@@ -161,7 +167,7 @@ export class Cms {
     return this.store.exclusive(() => this.createLocked(kind, body, actor));
   }
   private async createLocked(kind: string, body: any, actor: string) {
-    if (!["projects", "services", "certificates"].includes(kind)) throw new NotFoundException();
+    if (!["projects", "services", "certificates", "experiences"].includes(kind)) throw new NotFoundException();
     const envelope = z.object({ data: z.unknown() }).strict().parse(body);
     const data = schemas[kind].parse(envelope.data);
     await this.references(data);
@@ -187,7 +193,7 @@ export class Cms {
     body: any,
     actor: string,
   ) {
-    if (!["projects", "services", "certificates"].includes(kind)) throw new NotFoundException();
+    if (!["projects", "services", "certificates", "experiences"].includes(kind)) throw new NotFoundException();
     const { revision } = revisionSchema.parse(body),
       model = this.model(kind),
       doc = await model.findOne({ key: id, revision }).lean();
@@ -241,7 +247,7 @@ export class Cms {
           .findOne({ key: "primary", status: "published" })
           .lean()
       )?.published;
-    const [p, c, s, skills, projects, services, certificates] = await Promise.all([
+    const [p, c, s, skills, projects, services, experiences, certificates] = await Promise.all([
       published("profile"),
       published("content"),
       published("settings"),
@@ -250,6 +256,9 @@ export class Cms {
         .find({ status: "published", published: { $exists: true } })
         .lean(),
       this.model("services")
+        .find({ status: "published", published: { $exists: true } })
+        .lean(),
+      this.model("experiences")
         .find({ status: "published", published: { $exists: true } })
         .lean(),
       this.model("certificates")
@@ -265,7 +274,7 @@ export class Cms {
       (a.published.sortOrder || 0) - (b.published.sortOrder || 0);
     return {
       profile,
-      content: { ...c, enabled: { certificates: true, ...c.enabled } },
+      content: { ...c, enabled: { experiences: true, certificates: true, ...c.enabled } },
       settings: {
         ...s,
         ogImage: await this.mediaUrl(s.ogImageMediaId),
@@ -289,6 +298,10 @@ export class Cms {
         .filter((d: any) => d.published.isVisible)
         .sort(sort)
         .map((d: any) => publicFields("services", d.published)),
+      experiences: experiences
+        .filter((d: any) => d.published.isVisible)
+        .sort(sort)
+        .map((d: any) => publicFields("experiences", d.published)),
       certificates: await Promise.all(certificates
         .filter((d: any) => d.published.isVisible)
         .sort(sort)

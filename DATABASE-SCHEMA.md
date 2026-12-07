@@ -8,6 +8,7 @@
 | page_contents | Editorial bilingual copy and section visibility | unique key; status/order |
 | projects | Draft and published project, status, revision, publishedAt | unique key; status/order |
 | skill_groups | Singleton ordered embedded groups and skill labels | unique key |
+| experiences | Bilingual role, organization, description, location, dates, current flag, visibility/order; draft and published snapshots, revision | unique key; status/order |
 | services | Service draft and published snapshot | unique key; status/order |
 | site_settings | SEO, approved origin, theme preset | unique key |
 | admin_users | Owner email, argon2id hash, owner role | unique email |

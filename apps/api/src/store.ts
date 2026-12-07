@@ -28,6 +28,7 @@ export class Store {
       settings: "site_settings",
       projects: "projects",
       certificates: "certificates",
+        experiences: "experiences",
       services: "services",
     })) {
       const schema = new Schema(

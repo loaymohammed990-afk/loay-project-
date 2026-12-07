@@ -88,6 +88,22 @@ export const projectSchema = z
     sortOrder: z.number().int().min(0).default(0),
   })
   .strict();
+export const experienceSchema = z.object({
+  id: key, title: localized, organization: localized,
+  location: localized.default({ ar: "", en: "" }), description: localized,
+  startDate: z.iso.date(),
+  endDate: z.union([z.literal(""), z.iso.date()]).default(""),
+  isCurrent: z.boolean().default(false),
+  sortOrder: z.number().int().min(0).default(0),
+  isVisible: z.boolean().default(true),
+}).strict().superRefine((d, ctx) => {
+  if (d.isCurrent && d.endDate)
+    ctx.addIssue({ code: "custom", path: ["endDate"], message: "Current experience must have no end date" });
+  if (!d.isCurrent && !d.endDate)
+    ctx.addIssue({ code: "custom", path: ["endDate"], message: "End date required unless current" });
+  if (d.endDate && d.endDate < d.startDate)
+    ctx.addIssue({ code: "custom", path: ["endDate"], message: "End date must follow start date" });
+});
 export const certificateSchema = z
   .object({
     id: key,
@@ -196,6 +212,7 @@ export const contentSchema = z
         projects: z.boolean(),
         skills: z.boolean(),
         certificates: z.boolean().default(true),
+        experiences: z.boolean().default(true),
         services: z.boolean(),
         contact: z.boolean(),
       })
@@ -221,6 +238,7 @@ export const schemas: Record<string, z.ZodType<any>> = {
   settings: settingsSchema,
   projects: projectSchema,
   certificates: certificateSchema,
+  experiences: experienceSchema,
   services: serviceSchema,
 };
 export const saveSchema = z

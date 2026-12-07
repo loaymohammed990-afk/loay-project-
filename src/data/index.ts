@@ -7,6 +7,7 @@ export const navigation = [
   "home",
   "projects",
   "about",
+  "experiences",
   "skills",
   "certificates",
   "services",

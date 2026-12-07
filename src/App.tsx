@@ -4,6 +4,7 @@ import Header from './components/Header';
 import Hero, { SocialLinks } from './components/Hero';
 import ProjectModal from './components/ProjectModal';
 import ContactForm from './components/ContactForm';
+import Experiences from './components/Experiences';
 import Certificates from './components/Certificates';
 import { assetUrl, dictionary, initialPreference, setMetadata } from './data';
 import { usePortfolio } from './api/portfolio';
@@ -79,6 +80,7 @@ export default function App() {
             <div className="about-highlights" data-reveal>{[{ icon: GraduationCap, title: t.education, value: profile.education[locale] }, { icon: TerminalSquare, title: t.experience, value: t.experienceValue }, { icon: Code2, title: t.focus, value: profile.role[locale] }].map(({ icon: Icon, title, value }) => <div className="about-card" key={title}><span className="about-card-icon"><Icon size={24} aria-hidden="true"/></span><h3>{title}</h3><p>{value}</p></div>)}</div>
           </div>
         </div></section>
+        <Experiences t={t} locale={locale}/>
         <section className="section skills-section" id="skills" hidden={!portfolio.content.enabled.skills}><div className="container">
           <SectionHeading tag={t.skillsTag} title={t.skillsTitle} accent={t.skillsAccent} description={t.skillsIntro}/>
           <div className="skills-layout"><div className="skills-feature" data-reveal><div className="skills-feature-top"><TerminalSquare size={25} aria-hidden="true"/><span>{t.toolbox}</span></div><h3>{t.toolQuote}</h3><p>{t.toolNote}</p></div>
