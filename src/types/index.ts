@@ -38,6 +38,7 @@ export interface Project {
   isFeatured?: boolean;
 }
 export interface Portfolio {
+  heroTechnologies?: Technology[];
   profile: {
     name: Localized;
     initials: string;

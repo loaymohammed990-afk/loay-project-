@@ -1,4 +1,4 @@
-import { Github, Linkedin, Mail, MessageCircleMore } from 'lucide-react';
+import { ArrowRight, Github, Linkedin, Mail, MessageCircleMore } from 'lucide-react';
 import { assetUrl, safeExternal, type Copy } from '../data';
 import { usePortfolio } from '../api/portfolio';
 import type { Locale } from '../types';
@@ -13,17 +13,66 @@ export function SocialLinks({ t }: { t: Copy }) {
   </div>;
 }
 
+const fallbackPortrait = `${import.meta.env.BASE_URL}hero-portrait.png`;
+
+function HeroWaves() {
+  return <svg className="hero-waves" aria-hidden="true" viewBox="0 0 1000 200" preserveAspectRatio="none"
+    fill="none" stroke="currentColor" strokeLinecap="round">
+    <defs>
+      <linearGradient id="wave-light">
+        <stop stopColor="currentColor" stopOpacity="0"/>
+        <stop offset=".5" stopColor="currentColor"/>
+        <stop offset="1" stopColor="currentColor" stopOpacity=".1"/>
+      </linearGradient>
+    </defs>
+    {Array.from({ length: 22 }, (_, i) =>
+      <path key={i} d={`M0 ${174 + i * 8} C360 ${-30 + i * 6} 475 ${247 - i * 7} 1000 ${275 + i * 8}`}
+        strokeDasharray="0.1 8" strokeWidth="1.8" opacity={1 - i / 24}/>
+    )}
+    {Array.from({ length: 18 }, (_, i) =>
+      <path key={i} d={`M240 ${230 + i * 5} C610 ${246 - i * 5} 775 ${50 + i * 11} 1010 ${18 + i * 9}`}
+        strokeDasharray="0.1 9" strokeWidth="1.8" opacity={1 - i / 20}/>
+    )}
+    <path d="M0 174 C360 -30 475 247 1000 275" stroke="url(#wave-light)" strokeWidth="1.4"/>
+  </svg>;
+}
+
 export default function Hero({ t, locale }: { t: Copy; locale: Locale }) {
-  const { profile } = usePortfolio();
-  const portrait = assetUrl(profile.portrait);
-  return <section className="hero-section container" id="home" aria-labelledby="hero-title">
-    <div className="hero-atmosphere" aria-hidden="true"><div className="hero-orbit"><span className="orbit-ring orbit-ring-outer"/><span className="orbit-ring orbit-ring-inner"/><span className="orbit-axis"/><span className="orbit-spark"/></div><span className="hero-horizon"/></div>
-    <div className="hero-topline"><span className="availability"><span className="availability-dot" aria-hidden="true"/>{t.interest}</span></div>
-    <div className="hero-copy">
-      {portrait && <img src={portrait} alt={profile.name[locale]} width="64" height="64" className="portrait"/>}
-      <h1 id="hero-title"><span className="hero-name">{profile.name[locale]}</span><span className="hero-statement text-gradient">{t.headline} {t.headlineAccent}</span></h1>
-      <div className="hero-bottom"><p className="hero-description">{t.intro}</p><div className="hero-action-block"><div className="hero-actions"><a className="btn btn-primary" href="#projects">{t.explore}</a><a className="btn btn-outline" href="#contact">{t.contactMe}</a></div><SocialLinks t={t}/></div></div>
+  const { profile, content, heroTechnologies = [] } = usePortfolio();
+  const portrait = assetUrl(profile.portrait) || fallbackPortrait;
+  const logos = heroTechnologies.flatMap(tech => {
+    const src = assetUrl(tech.image);
+    return src ? [{ ...tech, src }] : [];
+  }).slice(0, 7);
+  return <section className="hero-section" id="home" aria-labelledby="hero-title">
+    <HeroWaves/>
+    <div className="hero-visual">
+      <div className="hero-orbit" aria-hidden="true"/>
+      <img key={portrait} className="portrait" src={portrait} alt={profile.name[locale]} fetchPriority="high"
+        onError={event => {
+          if (event.currentTarget.getAttribute('src') !== fallbackPortrait)
+            event.currentTarget.src = fallbackPortrait;
+        }}/>
     </div>
-    <div className="hero-footnote"><span>{profile.role[locale]}</span><a href="#projects">{t.discover}</a></div>
+    <div className="hero-copy">
+      <div className="hero-topline">{profile.role[locale]}</div>
+      <h1 id="hero-title">
+        <span className="hero-name">{profile.name[locale]}</span>
+        <span className="hero-statement">{t.headline} {t.headlineAccent}</span>
+      </h1>
+      <p className="hero-description">{t.intro}</p>
+      <div className="hero-actions">
+        {content.enabled.projects && <a className="btn btn-primary" href="#projects"><ArrowRight aria-hidden="true"/>{t.explore}</a>}
+        {content.enabled.contact && <a className="btn btn-outline" href="#contact"><MessageCircleMore aria-hidden="true"/>{t.contactMe}</a>}
+      </div>
+      {logos.length > 0 && <div className="hero-technologies">
+        <div>{locale === 'ar' ? 'أعمل باستخدام' : 'I work with'}</div>
+        <ul>{logos.map(tech =>
+          <li key={tech.src + tech.id} title={tech.label}>
+            <img src={tech.src} alt={tech.label} onError={event => { event.currentTarget.hidden = true; }}/>
+          </li>
+        )}</ul>
+      </div>}
+    </div>
   </section>;
 }

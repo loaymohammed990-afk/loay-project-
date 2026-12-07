@@ -309,6 +309,9 @@ export class Cms {
     const catalog = new Map(technologies.map(t => [t.id, t]));
     return {
       profile,
+      heroTechnologies: (skills.heroTechnologyIds ?? []).slice(0, 7)
+        .map((id: string) => catalog.get(id))
+        .filter((tech: any) => tech?.image),
       content: { ...c, enabled: { experiences: true, certificates: true, ...c.enabled } },
       settings: {
         ...s,

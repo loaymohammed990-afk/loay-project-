@@ -159,8 +159,8 @@ export function Editor({
   };
   const field = path.split(".").at(-1) || "",
     label = labels[field]?.[lang === "ar" ? 0 : 1] || field;
-  if (field === "technologyIds")
-    return <TechnologyField value={value} onChange={onChange} groups={technologyGroups} media={media} lang={lang} error={fieldError}/>;
+  if (field === "technologyIds" || field === "heroTechnologyIds")
+    return <TechnologyField hero={field === "heroTechnologyIds"} value={value} onChange={onChange} groups={technologyGroups} media={media} lang={lang} error={fieldError}/>;
   if (
     value === null ||
     field.endsWith("MediaId") ||

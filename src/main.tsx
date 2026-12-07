@@ -8,6 +8,7 @@ import '@fontsource/tajawal/700.css';
 import '@fontsource/tajawal/800.css';
 import '@fontsource-variable/space-grotesk';
 import './styles.css';
+import './hero.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

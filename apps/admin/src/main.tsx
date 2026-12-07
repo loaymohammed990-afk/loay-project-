@@ -158,7 +158,7 @@ function App() {
         setDraft(structuredClone(section === "content"
           ? { ...nextPayload.data, enabled: { experiences: true, certificates: true, ...nextPayload.data.enabled } }
           : section === "skill-groups"
-            ? { ...nextPayload.data, groups: nextPayload.data.groups.map((g: any) => ({ ...g, items: g.items.map((item: any) => ({ imageMediaId: null, ...item })) })) }
+            ? { heroTechnologyIds: [], ...nextPayload.data, groups: nextPayload.data.groups.map((g: any) => ({ ...g, items: g.items.map((item: any) => ({ imageMediaId: null, ...item })) })) }
             : nextPayload.data));
         setDirty(false);
       }
@@ -505,7 +505,7 @@ function App() {
                     }}
                     lang={lang}
                     media={media}
-                    technologyGroups={technologyGroups}
+                    technologyGroups={section === "skill-groups" ? draft.groups : technologyGroups}
                     locked={!!doc}
                   />
                 </fieldset>

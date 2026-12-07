@@ -62,6 +62,9 @@ export const profileSchema = z
     englishNameConfirmed: z.boolean().default(false),
   })
   .strict();
+const technologyIds = (limit: number) =>
+  z.array(z.string().max(201).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/)).max(limit).default([])
+    .refine(ids => new Set(ids).size === ids.length, "Duplicate technology");
 export const projectSchema = z
   .object({
     id: key,
@@ -73,8 +76,7 @@ export const projectSchema = z
       .regex(/^\/projects\/[a-z0-9-]+\.svg$/)
       .optional(),
     illustrative: z.boolean(),
-    technologyIds: z.array(z.string().max(201).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/)).max(40).default([])
-      .refine(ids => new Set(ids).size === ids.length, "Duplicate technology"),
+    technologyIds: technologyIds(40),
     role: localized.optional(),
     details: localized.optional(),
     clientName: short.optional(),
@@ -132,6 +134,7 @@ export const serviceSchema = z
   .strict();
 export const skillsSchema = z
   .object({
+    heroTechnologyIds: technologyIds(7),
     groups: z
       .array(
         z
@@ -148,6 +151,9 @@ export const skillsSchema = z
   })
   .strict()
   .superRefine((v, c) => {
+    const ids = new Set(v.groups.flatMap(g => g.items.map(item => `${g.id}/${item.id}`)));
+    if (v.heroTechnologyIds.some(id => !ids.has(id)))
+      c.addIssue({ code: "custom", path: ["heroTechnologyIds"], message: "Unknown hero technology" });
     if (new Set(v.groups.map((g) => g.id)).size !== v.groups.length)
       c.addIssue({ code: "custom", message: "Duplicate group id" });
     for(const g of v.groups)if(new Set(g.items.map(s=>s.id)).size!==g.items.length)c.addIssue({code:'custom',message:`Duplicate skill id in ${g.id}`});

@@ -64,7 +64,7 @@ export default function App() {
   return <>
     <a className="skip-link" href="#main">{t.skip}</a>
     <div className="site-shell" ref={motionScope}><div className="scroll-progress" aria-hidden="true"/>
-      <Header t={t} locale={locale} theme={theme} active={active} onLocale={() => setLocale(locale === 'ar' ? 'en' : 'ar')} onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}/>
+      <Header cv={cv} t={t} locale={locale} theme={theme} active={active} onLocale={() => setLocale(locale === 'ar' ? 'en' : 'ar')} onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}/>
       <main id="main" tabIndex={-1}>
         {portfolio.content.enabled.home && <Hero t={t} locale={locale}/>}
         <div className="specialty-bar"><div className="container">{[{ label: t.frontend, icon: Braces }, { label: t.responsive, icon: MonitorSmartphone }, { label: t.thoughtful, icon: ScanEye }, { label: t.learning, icon: GitBranch }].map(({ label, icon: Icon }) => <span key={label}><Icon size={20} aria-hidden="true"/>{label}</span>)}</div></div>

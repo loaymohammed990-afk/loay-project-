@@ -516,3 +516,6 @@ header h1 {
 .technology-options .technology-option { display: flex; align-items: center; gap: 8px; border: 1px solid #657080; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
 .technology-option input { width: auto; }
 .technology-option img { object-fit: contain; }
+.hero-order { display: flex; flex-wrap: wrap; gap: 12px 32px; padding-inline-start: 24px; }
+.hero-order button { padding: 3px 10px; margin-inline-start: 6px; }
+.technology-option small { color: #bac8de; }

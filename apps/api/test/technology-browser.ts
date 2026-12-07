@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import argon2 from "argon2";
 import { createApp } from "../src/app";
 import { Store } from "../src/store";
+import { Cms } from "../src/cms";
 import { seed } from "../src/seed";
 import { spawn } from "node:child_process";
 import path from "node:path";
@@ -114,6 +115,32 @@ async function run() {
     await expect(site.locator(".project-modal .technology-pill")).toHaveCount(2);
     await expect(site.locator(".project-modal .technology-pill img")).toHaveJSProperty("naturalWidth", 48);
     await site.locator(".project-modal .tags").screenshot({ path: path.join(output, "project-technologies.png") });
+    await site.keyboard.press("Escape");
+    await expect(site.locator(".portrait")).toHaveAttribute("src", "/hero-portrait.png");
+    await expect(site.locator(".hero-technologies")).toHaveCount(0);
+    const skills = await store.models["skill-groups"].findOne({ key: "primary" }).lean();
+    const items = skills.data.groups.flatMap((g: any) => g.items);
+    for (const item of items) item.imageMediaId = items[0].imageMediaId;
+    await app.get(Cms).save("skill-groups", "primary", { revision: skills.revision, data: skills.data, publish: true }, "owner");
+    await nav("Skills");
+    const boxes = picker.locator('input[type="checkbox"]');
+    for (let i = 0; i < 7; i++) await boxes.nth(i).check();
+    await expect(boxes.nth(7)).toBeDisabled();
+    await picker.getByRole("button", { name: "Move earlier CSS3" }).click();
+    await page.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(page.locator(".workspace > .notice[role=status]")).toContainText("Saved successfully");
+    await site.reload();
+    const logos = site.locator(".hero-technologies img");
+    await expect(logos).toHaveCount(7);
+    await expect(logos.first()).toHaveAttribute("alt", "CSS3");
+    await expect(logos.first()).toHaveJSProperty("naturalWidth", 48);
+    for (const width of [1440, 375]) {
+      await site.setViewportSize({ width, height: 900 });
+      await site.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      assert.ok(await site.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await site.screenshot({ path: path.join(output, `hero-${width}.png`), animations: "disabled" });
+    }
+    console.log("PASS hero portrait fallback, seven published logos, selection limit and ordering");
     assert.deepEqual(errors, []);
     console.log("PASS public skills and project technology images, responsive picker, accessibility and no runtime errors");
   } finally {

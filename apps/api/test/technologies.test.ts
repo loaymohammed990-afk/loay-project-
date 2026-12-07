@@ -44,6 +44,29 @@ test("technology images, project relations and legacy migration with MongoDB", a
       skills = await cms.save("skill-groups", "primary", { revision: skills.revision, data, publish: true }, "owner");
       assert.match((await cms.portfolio()).skillGroups[0].items[0].image!, /^https:\/\/cdn.example.test\//);
     });
+    await t.test("hero selection is ordered, limited to seven and only exposes published visible images", async () => {
+      const previous = skills.data;
+      const data = structuredClone(previous);
+      const ids: string[] = data.groups.flatMap((g: any) => g.items.map((item: any) => `${g.id}/${item.id}`));
+      const save = (heroTechnologyIds: string[], publish = true) =>
+        cms.save("skill-groups", "primary", { revision: skills.revision, data: { ...data, heroTechnologyIds }, publish }, "owner");
+      for (const invalid of [ids.slice(0, 8), [id, id], ["missing/item"]])
+        await assert.rejects(() => save(invalid), failure("VALIDATION_ERROR"));
+      for (const item of data.groups.flatMap((g: any) => g.items)) item.imageMediaId = mediaId;
+      const selected = ids.slice(0, 7).reverse();
+      skills = await save(selected, false);
+      assert.deepEqual((await cms.portfolio()).heroTechnologies, []);
+      skills = await save(selected);
+      const visible = (await cms.portfolio()).heroTechnologies;
+      assert.deepEqual(visible.map((t: any) => t.id), selected);
+      assert.ok(visible.every((t: any) => t.image && !t.imageMediaId));
+      data.groups[1].isVisible = false;
+      data.groups[0].items[1].isVisible = false;
+      data.groups[0].items[2].imageMediaId = null;
+      skills = await save(selected);
+      assert.deepEqual((await cms.portfolio()).heroTechnologies.map((t: any) => t.id), [ids[3], id]);
+      skills = await cms.save("skill-groups", "primary", { revision: skills.revision, data: previous, publish: true }, "owner");
+    });
     let project: any;
     await t.test("projects reject free text, unknown IDs and duplicate IDs", async () => {
       const template = (await store.models.projects.findOne({ key: "al-wassabi" }).lean()).data;
