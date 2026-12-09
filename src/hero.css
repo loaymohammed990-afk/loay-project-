@@ -112,6 +112,8 @@
 .hero-copy h1 { margin: 1.55vw 0 1.25vw; font-size: clamp(2.65rem, 5.15vw, 5.8rem); line-height: 1.32; font-weight: 800; }
 .hero-name, .hero-statement { display: block; }
 .hero-statement { margin-top: 1.1vw; color: var(--gold); font-size: .506em; line-height: 1.4; text-wrap: balance; }
+html[lang="ar"] .hero-statement { font-weight: 700; line-height: 1.55; }
+html[lang="ar"] .hero-copy .hero-description { line-height: 1.8; text-wrap: pretty; }
 .hero-copy .hero-description { max-width: 44vw; font-size: clamp(1rem, 1.47vw, 1.63rem); color: color-mix(in srgb, currentColor 86%, transparent); line-height: 1.55; margin: 0; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: clamp(12px, 1.6vw, 28px); margin-top: clamp(26px, 2.65vw, 46px); }
 .hero-actions .btn { font-size: clamp(1rem, 1.5vw, 1.65rem); padding: .6em 1.75em; gap: .65em; min-height: 2.9em; }

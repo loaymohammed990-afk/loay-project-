@@ -119,6 +119,10 @@ html[lang='en'] .section-heading .text-gradient, html[lang='en'] .contact-copy .
 .about-quote { font: 5rem/.8 var(--font-display); color: var(--accent); }
 .about-story h3 { font-size: 1.75rem; font-weight: 700; line-height: 1.6; margin: 12px 0 26px; }
 .about-story p { margin: 0 0 16px; }
+.about-story h3 { text-wrap: balance; }
+.about-story p, .about-section .section-heading p { text-wrap: pretty; }
+html[lang='en'] .about-section .section-heading h2 { font-family: var(--font-latin); }
+html[lang='en'] .about-section .text-gradient { font-style: normal; }
 .about-highlights { display: grid; gap: 16px; }
 .about-card { display: grid; grid-template-columns: 40px 1fr; gap: 4px 15px; align-items: center; padding-block: 16px; }
 .about-card-icon { grid-row: 1/3; color: var(--accent); }
