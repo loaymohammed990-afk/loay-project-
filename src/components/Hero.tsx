@@ -62,7 +62,7 @@ export default function Hero({ t, locale }: { t: Copy; locale: Locale }) {
       </h1>
       <p className="hero-description">{t.intro}</p>
       <div className="hero-actions">
-        {content.enabled.projects && <a className="btn btn-primary" href="#projects"><ArrowRight aria-hidden="true"/>{t.explore}</a>}
+        {content.enabled.projects && <a className="btn btn-primary" href="#projects">{t.explore}<span className="explore-arrow" aria-hidden="true"><ArrowRight/></span></a>}
         {content.enabled.contact && <a className="btn btn-outline" href="#contact"><MessageCircleMore aria-hidden="true"/>{t.contactMe}</a>}
       </div>
       {logos.length > 0 && <div className="hero-technologies">
