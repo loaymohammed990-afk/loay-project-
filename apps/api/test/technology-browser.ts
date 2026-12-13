@@ -116,7 +116,7 @@ async function run() {
     await expect(site.locator(".project-modal .technology-pill img")).toHaveJSProperty("naturalWidth", 48);
     await site.locator(".project-modal .tags").screenshot({ path: path.join(output, "project-technologies.png") });
     await site.keyboard.press("Escape");
-    await expect(site.locator(".portrait")).toHaveAttribute("src", "/hero-portrait.png");
+    await expect(site.locator(".portrait")).toHaveAttribute("src", "/hero-portrait.webp");
     await expect(site.locator(".hero-technologies")).toHaveCount(0);
     const skills = await store.models["skill-groups"].findOne({ key: "primary" }).lean();
     const items = skills.data.groups.flatMap((g: any) => g.items);

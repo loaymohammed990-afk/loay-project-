@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Github, Linkedin, Mail, MessageCircleMore } from 'lucide-react';
+import smile from './portrait-smile.webp';
 import { assetUrl, safeExternal, type Copy } from '../data';
 import { usePortfolio } from '../api/portfolio';
 import type { Locale } from '../types';
@@ -13,7 +15,35 @@ export function SocialLinks({ t }: { t: Copy }) {
   </div>;
 }
 
-const fallbackPortrait = `${import.meta.env.BASE_URL}hero-portrait.png`;
+const fallbackPortrait = `${import.meta.env.BASE_URL}hero-portrait.webp`;
+
+function Portrait({ src, name, locale }: { src: string; name: string; locale: Locale }) {
+  const [source, setSource] = useState(src);
+  const [ready, setReady] = useState(false);
+  const [greeting, setGreeting] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  function greet() {
+    window.clearTimeout(timer.current);
+    setGreeting(true);
+    timer.current = window.setTimeout(() => setGreeting(false), 1800);
+  }
+
+  return <div className="portrait-frame">
+    <img className="portrait" src={source} alt={name} fetchPriority="high"
+      onLoad={() => setReady(true)}
+      onError={() => setSource(fallbackPortrait)}/>
+    {/* The expression is registered to this photo only. CMS replacements stand alone. */}
+    {source === fallbackPortrait && ready && <>
+      <button type="button" className="portrait-greeting" data-greeting={greeting}
+        aria-label={locale === 'ar' ? 'أظهر ابتسامة لؤي' : 'Make Loay smile'}
+        onClick={greet}
+        onPointerLeave={event => { if (event.pointerType === 'mouse') setGreeting(false); }}/>
+      <img className="portrait-smile" src={smile} alt="" aria-hidden="true" draggable={false}/>
+    </>}
+  </div>;
+}
 
 function HeroWaves() {
   return <svg className="hero-waves" aria-hidden="true" viewBox="0 0 1000 200" preserveAspectRatio="none"
@@ -48,11 +78,7 @@ export default function Hero({ t, locale }: { t: Copy; locale: Locale }) {
     <HeroWaves/>
     <div className="hero-visual">
       <div className="hero-orbit" aria-hidden="true"/>
-      <img key={portrait} className="portrait" src={portrait} alt={profile.name[locale]} fetchPriority="high"
-        onError={event => {
-          if (event.currentTarget.getAttribute('src') !== fallbackPortrait)
-            event.currentTarget.src = fallbackPortrait;
-        }}/>
+      <Portrait key={portrait} src={portrait} name={profile.name[locale]} locale={locale}/>
     </div>
     <div className="hero-copy">
       <div className="hero-topline">{profile.role[locale]}</div>

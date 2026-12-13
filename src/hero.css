@@ -94,15 +94,38 @@
   transition: transform .8s ease-out;
 }
 .hero-orbit::after { content: ''; position: absolute; inset: 53% 5% auto; height: 1px; transform: rotate(-5deg); background: linear-gradient(90deg, var(--glow), transparent); }
-.portrait {
+.portrait-frame {
   position: absolute;
   bottom: -7%;
   inset-inline-start: -11%;
   width: 100%;
   height: 109%;
+  pointer-events: none;
+}
+.portrait, .portrait-smile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   object-position: center bottom;
+}
+.portrait {
   filter: drop-shadow(-2px 0 1px color-mix(in srgb, var(--glow) 68%, transparent)) drop-shadow(-12px 0 28px color-mix(in srgb, var(--glow) 16%, transparent));
+}
+.portrait-greeting {
+  position: absolute;
+  inset: 7% 15% 9% 10%;
+  border-radius: 48% 48% 18% 18%;
+  pointer-events: auto;
+  border: none;
+  padding: 0;
+  background: transparent;
+}
+.portrait-smile { opacity: 0; transition: opacity .32s ease-in-out; }
+.portrait-greeting[data-greeting="true"] + .portrait-smile { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .portrait-greeting:hover + .portrait-smile { opacity: 1; }
 }
 .hero-waves {
   position: absolute;
@@ -232,7 +255,7 @@ html[lang="en"] .hero-statement { font-size: .5em; letter-spacing: -.025em; }
   .hero-actions .btn { padding-inline: 1.25em; }
   .hero-section .btn-primary { padding-inline: 1.15em .4em; gap: .65em; }
   .hero-actions { gap: 10px; }
-  .portrait { inset-inline-start: -5%; bottom: 0; }
+  .portrait-frame { inset-inline-start: -5%; bottom: 0; }
 }
 @media (max-width: 760px) {
   :root { --header-height: 68px; }
@@ -252,7 +275,7 @@ html[lang="en"] .hero-statement { font-size: .5em; letter-spacing: -.025em; }
   .hero-technologies li { width: 52px; }
   .hero-visual { width: min(100%, 480px); height: min(104vw, 480px); margin: 18px auto 0; }
   .hero-orbit { width: 94%; top: 10%; }
-  .portrait { height: 109%; bottom: -8%; inset-inline-start: 0; }
+  .portrait-frame { height: 109%; bottom: -8%; inset-inline-start: 0; }
   .hero-waves { width: 100%; height: 15%; }
 }
 @media (max-width: 340px) {
